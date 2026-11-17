@@ -134,6 +134,14 @@ export default function Events() {
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.title.trim()) {
+      toast.error("Please enter an event title");
+      return;
+    }
+    if (!form.date) {
+      toast.error("Please select an event date");
+      return;
+    }
     if (form.startTime && form.endTime && form.endTime <= form.startTime) {
       toast.error("End time must be after start time");
       return;
@@ -299,15 +307,15 @@ export default function Events() {
               <h3 id="event-modal-title" className="font-bold text-lg text-slate-900">{editEvent ? "Edit Event" : "Add Event"}</h3>
               <button onClick={() => setShowModal(false)} aria-label="Close modal" className="p-2 rounded-xl hover:bg-slate-100 text-slate-400"><X size={20} /></button>
             </div>
-            <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
+            <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4 max-h-[70vh] overflow-y-auto">
               <div>
-                <label htmlFor="event-title" className="block text-sm font-medium text-slate-700 mb-1">Title</label>
+                <label htmlFor="event-title" className="block text-sm font-medium text-slate-700 mb-1">Title *</label>
                 <input id="event-title" type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
               </div>
 
               <div className="grid grid-cols-2 gap-3">
                 <div>
-                  <label htmlFor="event-type" className="block text-sm font-medium text-slate-700 mb-1">Type</label>
+                  <label htmlFor="event-type" className="block text-sm font-medium text-slate-700 mb-1">Type *</label>
                   <select id="event-type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary">
                     {EVENT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
                   </select>
@@ -315,7 +323,7 @@ export default function Events() {
                 <BSCalendarInput
                   value={form.date ? parseLocalDate(form.date) : null}
                   onChange={(d) => setForm({ ...form, date: d ? toLocalDateInput(d) : "" })}
-                  label="Date"
+                  label="Date *"
                   placeholder="Select date"
                 />
               </div>

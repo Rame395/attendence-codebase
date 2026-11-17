@@ -350,6 +350,19 @@ export default function EntityCreateModal({
     e.preventDefault();
     e.stopPropagation();
 
+    if (!form.name.trim()) {
+      toast.error(`Please enter a ${TITLES[entity].toLowerCase()} name`);
+      return;
+    }
+    if ((entity === "department" || entity === "branch") && !form.code?.trim()) {
+      toast.error(`Please enter a ${TITLES[entity].toLowerCase()} code`);
+      return;
+    }
+    if (entity === "branch" && !form.address?.trim()) {
+      toast.error("Please enter the branch address");
+      return;
+    }
+
     if (entity === "branch" && !form.latitude && !form.longitude) {
       toast.error("Please set the branch location on the map");
       return;
@@ -501,7 +514,7 @@ export default function EntityCreateModal({
             <button type="button" onClick={onClose} aria-label="Close modal" className="p-2 rounded-xl hover:bg-slate-100 text-slate-400"><X size={20} /></button>
           </div>
         </div>
-        <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
           {/* Upfront warning if no branches exist when creating a Department or Designation */}
           {(entity === "department" || entity === "designation") && branchesLoaded && branches.length === 0 && (
             <div className="rounded-xl border border-amber-300 bg-amber-50 p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
@@ -550,7 +563,7 @@ export default function EntityCreateModal({
           {entity === "department" && (
             <div>
               <div className="flex items-center justify-between mb-1">
-                <label htmlFor={`${fieldId}-branch`} className="block text-sm font-medium text-slate-700">Branch</label>
+                <label htmlFor={`${fieldId}-branch`} className="block text-sm font-medium text-slate-700">Branch *</label>
                 <button
                   type="button"
                   onClick={() => setShowQuickBranchModal(true)}
@@ -573,7 +586,7 @@ export default function EntityCreateModal({
             <div className="grid grid-cols-2 gap-4">
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label htmlFor={`${fieldId}-desig-branch`} className="block text-sm font-medium text-slate-700">Branch</label>
+                  <label htmlFor={`${fieldId}-desig-branch`} className="block text-sm font-medium text-slate-700">Branch *</label>
                   <button
                     type="button"
                     onClick={() => setShowQuickBranchModal(true)}
@@ -591,7 +604,7 @@ export default function EntityCreateModal({
               </div>
               <div>
                 <div className="flex items-center justify-between mb-1">
-                  <label htmlFor={`${fieldId}-desig-dept`} className="block text-sm font-medium text-slate-700">Department</label>
+                  <label htmlFor={`${fieldId}-desig-dept`} className="block text-sm font-medium text-slate-700">Department *</label>
                   {form.branch && (
                     <button
                       type="button"
@@ -622,12 +635,12 @@ export default function EntityCreateModal({
 
           <div className={`grid ${entity === "designation" ? "grid-cols-1" : "grid-cols-2"} gap-4`}>
             <div>
-              <label htmlFor={`${fieldId}-name`} className="block text-sm font-medium text-slate-700 mb-1">Name</label>
+              <label htmlFor={`${fieldId}-name`} className="block text-sm font-medium text-slate-700 mb-1">Name *</label>
               <input id={`${fieldId}-name`} type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
             </div>
             {(entity === "department" || entity === "branch") && (
               <div>
-                <label htmlFor={`${fieldId}-code`} className="block text-sm font-medium text-slate-700 mb-1">Code</label>
+                <label htmlFor={`${fieldId}-code`} className="block text-sm font-medium text-slate-700 mb-1">Code *</label>
                 <input id={`${fieldId}-code`} type="text" value={form.code} onChange={(e) => setForm({ ...form, code: e.target.value.toUpperCase() })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary uppercase" required />
               </div>
             )}
@@ -637,7 +650,7 @@ export default function EntityCreateModal({
             <>
               <div className="grid grid-cols-2 gap-4">
                 <div>
-                  <label htmlFor={`${fieldId}-address`} className="block text-sm font-medium text-slate-700 mb-1">Address</label>
+                  <label htmlFor={`${fieldId}-address`} className="block text-sm font-medium text-slate-700 mb-1">Address *</label>
                   <textarea id={`${fieldId}-address`} value={form.address} onChange={(e) => setForm({ ...form, address: e.target.value })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" rows={2} required />
                 </div>
                 <div>

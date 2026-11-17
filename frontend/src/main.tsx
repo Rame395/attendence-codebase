@@ -9,6 +9,12 @@ import "@fontsource/geist-sans/600.css";
 import "@fontsource/geist-sans/700.css";
 import "@fontsource/geist-sans/800.css";
 
+// Noto Sans Devanagari - self-hosted for Nepali / Bikram Sambat glyphs
+import "@fontsource/noto-sans-devanagari/400.css";
+import "@fontsource/noto-sans-devanagari/500.css";
+import "@fontsource/noto-sans-devanagari/600.css";
+import "@fontsource/noto-sans-devanagari/700.css";
+
 import "./assets/global.css";
 
 // Capture PWA install prompt before React mounts — must be first side-effect

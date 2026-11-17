@@ -129,9 +129,12 @@ export default function AuditLogs() {
 
   const getComparisonKeys = (oldData?: Record<string, any> | null, newData?: Record<string, any> | null) => {
     const keys = new Set<string>();
-    if (oldData && typeof oldData === "object") Object.keys(oldData).forEach((k) => keys.add(k));
-    if (newData && typeof newData === "object") Object.keys(newData).forEach((k) => keys.add(k));
-    return Array.from(keys);
+    const ignore = new Set(["_id", "__v", "createdAt", "updatedAt"]);
+    if (oldData && typeof oldData === "object") Object.keys(oldData).forEach((k) => !ignore.has(k) && keys.add(k));
+    if (newData && typeof newData === "object") Object.keys(newData).forEach((k) => !ignore.has(k) && keys.add(k));
+    const allKeys = Array.from(keys);
+    const changedKeys = allKeys.filter((k) => JSON.stringify(oldData?.[k]) !== JSON.stringify(newData?.[k]));
+    return changedKeys.length > 0 ? changedKeys : allKeys;
   };
 
   const fetchLogs = useCallback(async () => {
@@ -313,6 +316,21 @@ export default function AuditLogs() {
               const expanded = expandedLogIds.has(log._id);
               const attDate = log.newData?.attendanceDate || log.newData?.date || log.oldData?.attendanceDate || log.oldData?.date;
               const hasDetails = Boolean(log.oldData || log.newData);
+              const dateLabel =
+                log.module === "event" || log.action.toLowerCase().includes("event")
+                  ? "Event Date"
+                  : log.module === "holiday" || log.action.toLowerCase().includes("holiday")
+                  ? "Holiday Date"
+                  : log.module === "leave" || log.action.toLowerCase().includes("leave")
+                  ? "Leave Date"
+                  : "Attendance Date";
+              const parsedAttDate = attDate ? (parseLocalDate(attDate) || new Date(attDate)) : null;
+              const primaryDateStr = parsedAttDate ? formatDate(parsedAttDate, calPref) : "";
+              const adDateStr = parsedAttDate ? formatDate(parsedAttDate, "ad") : "";
+              const dateBadgeText =
+                calPref === "bs" && primaryDateStr !== adDateStr
+                  ? `${primaryDateStr} (${adDateStr})`
+                  : primaryDateStr;
 
               return (
                 <div key={log._id} className="px-6 py-4 hover:bg-secondary/20 transition-colors">
@@ -326,10 +344,10 @@ export default function AuditLogs() {
                         <span className={`px-2 py-0.5 rounded-full text-[10px] font-medium capitalize ${moduleColor(log.module)}`}>
                           {log.module}
                         </span>
-                        {attDate && (
+                        {attDate && dateBadgeText && (
                           <span className="inline-flex items-center gap-1 text-[11px] font-semibold text-primary bg-primary/10 px-2 py-0.5 rounded-full">
                             <Calendar size={11} />
-                            Attendance Date: {formatDate(parseLocalDate(attDate) || new Date(attDate), calPref)} ({formatDate(parseLocalDate(attDate) || new Date(attDate), "ad")})
+                            {dateLabel}: {dateBadgeText}
                           </span>
                         )}
                       </div>

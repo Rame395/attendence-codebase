@@ -58,7 +58,9 @@ export default function EntityPicker({
   return (
     <>
       <div>
-        <label htmlFor={selectId} className="block text-sm font-medium text-slate-700 mb-1">{label}</label>
+        <label htmlFor={selectId} className="block text-sm font-medium text-slate-700 mb-1">
+          {label}{required && !label.includes("*") ? " *" : ""}
+        </label>
         <select
           id={selectId}
           value={value}

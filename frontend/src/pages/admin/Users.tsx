@@ -656,6 +656,14 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
 
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (!form.name.trim() || form.name.trim().length < 2) {
+      toast.error("Full name must be at least 2 characters");
+      return;
+    }
+    if (!form.email.trim()) {
+      toast.error("Email is required");
+      return;
+    }
     if (!form.branch) {
       toast.error("Branch is required so attendance (check-in / check-out) works for this user");
       return;
@@ -726,7 +734,7 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
             <X size={20} />
           </button>
         </div>
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4">
           {/* Photo upload */}
           {employeeId ? (
             <ProfileImageUpload
@@ -752,7 +760,7 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
           )}
 
           <div>
-            <label htmlFor="edit-user-name" className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+            <label htmlFor="edit-user-name" className="block text-sm font-medium text-gray-700 mb-1">Full Name *</label>
             <input
               id="edit-user-name"
               type="text"
@@ -764,7 +772,7 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="edit-user-email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+              <label htmlFor="edit-user-email" className="block text-sm font-medium text-gray-700 mb-1">Email *</label>
               <input
                 id="edit-user-email"
                 type="email"
@@ -775,7 +783,7 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
               />
             </div>
             <div>
-              <label htmlFor="edit-user-phone" className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+              <label htmlFor="edit-user-phone" className="block text-sm font-medium text-gray-700 mb-1">Phone *</label>
               <input
                 id="edit-user-phone"
                 type="tel"
@@ -793,7 +801,7 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="edit-user-role" className="block text-sm font-medium text-gray-700 mb-1">Role</label>
+              <label htmlFor="edit-user-role" className="block text-sm font-medium text-gray-700 mb-1">Role *</label>
               <select
                 id="edit-user-role"
                 value={form.role}
@@ -833,7 +841,7 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
           </div>
           <div>
             <BSCalendarInput
-              label="Joining Date"
+              label="Joining Date *"
               value={form.joiningDate ? parseLocalDate(form.joiningDate) : null}
               onChange={(d) => setForm({ ...form, joiningDate: d ? toLocalDateInput(d) : "" })}
               placeholder="Select joining date"
@@ -1069,8 +1077,24 @@ function AddUserModal({ onClose, onCreated, lockedBranch, isSuperAdmin }: { onCl
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (!form.employeeId.trim()) {
+      toast.error("User ID is required");
+      return;
+    }
+    if (!form.name.trim() || form.name.trim().length < 2) {
+      toast.error("Full name must be at least 2 characters");
+      return;
+    }
+    if (!form.email.trim()) {
+      toast.error("Email is required");
+      return;
+    }
     if (!/^[0-9]{7,15}$/.test(form.phone.trim())) {
       toast.error("Phone must contain numbers only (7-15 digits)");
+      return;
+    }
+    if (!form.gender) {
+      toast.error("Please select a gender");
       return;
     }
 
@@ -1157,7 +1181,7 @@ function AddUserModal({ onClose, onCreated, lockedBranch, isSuperAdmin }: { onCl
             <button onClick={onClose} aria-label="Close modal" className="p-2 rounded-lg hover:bg-secondary/30 text-gray-400"><X size={20} /></button>
           </div>
         </div>
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4">
           {/* Photo upload + instant preview */}
           <ProfileImageUpload
             name={form.name || "New User"}
@@ -1169,27 +1193,27 @@ function AddUserModal({ onClose, onCreated, lockedBranch, isSuperAdmin }: { onCl
           />
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="add-user-id" className="block text-sm font-medium text-gray-700 mb-1">User ID</label>
+              <label htmlFor="add-user-id" className="block text-sm font-medium text-gray-700 mb-1">User ID *</label>
               <input id="add-user-id" type="text" value={form.employeeId} onChange={(e) => setForm({ ...form, employeeId: e.target.value })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
             </div>
             <div>
-              <label htmlFor="add-user-name" className="block text-sm font-medium text-gray-700 mb-1">Full Name</label>
+              <label htmlFor="add-user-name" className="block text-sm font-medium text-gray-700 mb-1">Full Name *</label>
               <input id="add-user-name" type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="add-user-email" className="block text-sm font-medium text-gray-700 mb-1">Email</label>
+              <label htmlFor="add-user-email" className="block text-sm font-medium text-gray-700 mb-1">Email *</label>
               <input id="add-user-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
             </div>
             <div>
-              <label htmlFor="add-user-phone" className="block text-sm font-medium text-gray-700 mb-1">Phone</label>
+              <label htmlFor="add-user-phone" className="block text-sm font-medium text-gray-700 mb-1">Phone *</label>
               <input id="add-user-phone" type="tel" inputMode="numeric" pattern="[0-9]*" maxLength={15} minLength={7} placeholder="Numbers only" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, "") })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="add-user-role" className="block text-sm font-medium text-gray-700 mb-1">Role</label>
+              <label htmlFor="add-user-role" className="block text-sm font-medium text-gray-700 mb-1">Role *</label>
               <select
                 id="add-user-role"
                 value={form.role}
@@ -1217,7 +1241,7 @@ function AddUserModal({ onClose, onCreated, lockedBranch, isSuperAdmin }: { onCl
             />
             <div>
               <BSCalendarInput
-                label="Joining Date"
+                label="Joining Date *"
                 value={form.joiningDate ? parseLocalDate(form.joiningDate) : null}
                 onChange={(d) => setForm({ ...form, joiningDate: d ? toLocalDateInput(d) : "" })}
                 placeholder="Select joining date"
@@ -1251,6 +1275,9 @@ function AddUserModal({ onClose, onCreated, lockedBranch, isSuperAdmin }: { onCl
               />
             </div>
           )}
+          <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
+            <span className="font-semibold text-slate-700">Login Credentials:</span> A secure temporary password will be automatically generated and emailed to this user upon account creation.
+          </div>
           <div className="flex flex-wrap gap-2.5 pt-2">
             <button type="button" onClick={onClose} className="flex-1 px-4 py-2.5 rounded-xl border border-border text-sm text-gray-600 hover:bg-secondary/30">Cancel</button>
             <button

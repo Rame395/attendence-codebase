@@ -1,6 +1,7 @@
 import LoginForm from "../../components/auth/LoginForm";
 import { Navigate } from "react-router-dom";
 import { useAppSelector } from "../../lib/hooks/redux";
+import Logo from "../../components/logo/Logo";
 
 export default function Login() {
   const { isAuthenticated, authUser } = useAppSelector(
@@ -29,10 +30,9 @@ export default function Login() {
 
         <div className="mb-8 text-center">
 
-          <img
-            src="/logo.svg"
+          <Logo
             alt="Attendance System"
-            className="mx-auto mb-4 h-16 w-16 rounded-2xl object-contain bg-white shadow-lg shadow-primary/10 ring-1 ring-border/30"
+            className="mx-auto mb-4 h-16 w-16 rounded-2xl shadow-lg shadow-primary/10 ring-1 ring-border/30"
           />
 
           <h1 className="text-3xl font-bold text-slate-900">

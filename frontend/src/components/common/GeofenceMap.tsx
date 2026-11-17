@@ -361,7 +361,7 @@ export default function GeofenceMap({
 
       {/* search select gareko bela map remarki 16 zoom ma clear dekhaucha */}
       <div className="rounded-xl overflow-hidden border border-border" style={{ height: 320 }}>
-        <MapContainer key={mapReset} center={center} zoom={mapReset > 0 ? 16 : 17} style={{ height: "100%", width: "100%" }} scrollWheelZoom={editable}>
+        <MapContainer key={mapReset} center={center} zoom={mapReset > 0 ? 16 : 17} style={{ height: "100%", width: "100%" }} scrollWheelZoom={false}>
           <TileLayer
             attribution='&copy; <a href="https://www.openstreetmap.org/copyright">OpenStreetMap</a>'
             url="https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png"

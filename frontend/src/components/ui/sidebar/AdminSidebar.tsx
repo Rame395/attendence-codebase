@@ -187,7 +187,7 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/admin" end className={navClass} onClick={handleNavClick} title={collapsed ? "Dashboard" : undefined}>
                   <LayoutDashboard className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Dashboard</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Dashboard</span>
                 </NavLink>
               </li>
             </AllowAccess>
@@ -196,7 +196,7 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/admin/reports" className={navClass} onClick={handleNavClick} title={collapsed ? "Reports" : undefined}>
                   <FileText className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Reports</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Reports</span>
                 </NavLink>
               </li>
             </AllowAccess>
@@ -204,7 +204,7 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/admin/audit-logs" className={navClass} onClick={handleNavClick} title={collapsed ? "Audit History" : undefined}>
                   <History className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Audit History</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Audit History</span>
                 </NavLink>
               </li>
             </AllowAccess>
@@ -221,7 +221,7 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/admin/branches" className={navClass} onClick={handleNavClick} title={collapsed ? "Branches" : undefined}>
                   <MapPin className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Branches</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Branches</span>
                 </NavLink>
               </li>
             </AllowAccess>
@@ -230,7 +230,7 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/admin/departments" className={navClass} onClick={handleNavClick} title={collapsed ? "Departments" : undefined}>
                   <Building2 className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Departments</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Departments</span>
                 </NavLink>
               </li>
             </AllowAccess>
@@ -239,7 +239,7 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/admin/designations" className={navClass} onClick={handleNavClick} title={collapsed ? "Designations" : undefined}>
                   <BriefcaseBusiness className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Designations</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Designations</span>
                 </NavLink>
               </li>
             </AllowAccess>
@@ -248,7 +248,7 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/admin/employees" className={navClass} onClick={handleNavClick} title={collapsed ? "Employees" : undefined}>
                   <UserRound className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Employees</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Employees</span>
                 </NavLink>
               </li>
             </AllowAccess>
@@ -257,7 +257,7 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/admin/users" className={navClass} onClick={handleNavClick} title={collapsed ? "Users" : undefined}>
                   <Users className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Users</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Users</span>
                 </NavLink>
               </li>
             </AllowAccess>
@@ -274,7 +274,7 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/admin/attendance" className={navClass} onClick={handleNavClick} title={collapsed ? "Attendance" : undefined}>
                   <CalendarCheck className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Attendance</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Attendance</span>
                 </NavLink>
               </li>
             </AllowAccess>
@@ -282,7 +282,7 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/admin/notifications" className={navClass} onClick={handleNavClick} title={collapsed ? "Notifications" : undefined}>
                   <Bell className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Notifications</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Notifications</span>
                   {renderBadge(badgeCounts?.notifications)}
                 </NavLink>
               </li>
@@ -291,7 +291,7 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/admin/leave" className={navClass} onClick={handleNavClick} title={collapsed ? "Leave Requests" : undefined}>
                   <ClipboardList className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Leave Requests</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Leave Requests</span>
                   {renderBadge(badgeCounts?.leaves)}
                 </NavLink>
               </li>
@@ -300,7 +300,7 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/admin/corrections" className={navClass} onClick={handleNavClick} title={collapsed ? "Corrections" : undefined}>
                   <Wrench className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Corrections</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Corrections</span>
                   {renderBadge(badgeCounts?.corrections)}
                 </NavLink>
               </li>
@@ -310,7 +310,7 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/admin/calendar" className={navClass} onClick={handleNavClick} title={collapsed ? "My Calendar" : undefined}>
                   <Calendar className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>My Calendar</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>My Calendar</span>
                 </NavLink>
               </li>
             </AllowAccess>
@@ -319,7 +319,7 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/admin/holidays" className={navClass} onClick={handleNavClick} title={collapsed ? "Holidays" : undefined}>
                   <CalendarDays className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Holidays</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Holidays</span>
                 </NavLink>
               </li>
             </AllowAccess>
@@ -327,7 +327,7 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/admin/events" className={navClass} onClick={handleNavClick} title={collapsed ? "Events" : undefined}>
                   <PartyPopper className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Events</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Events</span>
                   {renderBadge(badgeCounts?.events)}
                 </NavLink>
               </li>
@@ -344,7 +344,7 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/admin/settings" className={navClass} onClick={handleNavClick} title={collapsed ? "Settings" : undefined}>
                   <Settings className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Settings</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Settings</span>
                 </NavLink>
               </li>
             </AllowAccess>
@@ -358,40 +358,40 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
               <li>
                 <NavLink to="/employee" end className={navClass} onClick={handleNavClick} title={collapsed ? "My Dashboard" : undefined}>
                   <Home className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>My Dashboard</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>My Dashboard</span>
                 </NavLink>
               </li>
               <li>
                 <NavLink to="/employee/calendar" className={navClass} onClick={handleNavClick} title={collapsed ? "My Calendar" : undefined}>
                   <Calendar className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>My Calendar</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>My Calendar</span>
                 </NavLink>
               </li>
               <li>
                 <NavLink to="/employee/leaves" className={navClass} onClick={handleNavClick} title={collapsed ? "My Leaves" : undefined}>
                   <Plane className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>My Leaves</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>My Leaves</span>
                   {renderBadge(badgeCounts?.leaves)}
                 </NavLink>
               </li>
               <li>
                 <NavLink to="/employee/events" className={navClass} onClick={handleNavClick} title={collapsed ? "Company Events" : undefined}>
                   <PartyPopper className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Company Events</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Company Events</span>
                   {renderBadge(badgeCounts?.events)}
                 </NavLink>
               </li>
               <li>
                 <NavLink to="/employee/notifications" className={navClass} onClick={handleNavClick} title={collapsed ? "Notifications" : undefined}>
                   <Bell className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Notifications</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Notifications</span>
                   {renderBadge(badgeCounts?.notifications)}
                 </NavLink>
               </li>
               <li>
                 <NavLink to="/employee/corrections" className={navClass} onClick={handleNavClick} title={collapsed ? "Request Correction" : undefined}>
                   <Wrench className="size-4 shrink-0" />
-                  <span className={`${collapsed ? "md:hidden" : ""} truncate`}>Request Correction</span>
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Request Correction</span>
                   {renderBadge(badgeCounts?.corrections)}
                 </NavLink>
               </li>

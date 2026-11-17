@@ -365,19 +365,19 @@ const response = (await axiosInstance.get("/employees")) as unknown as { data: I
               <table className="w-full">
                 <thead>
                   <tr className="border-b border-slate-100">
-                    <th className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-6 py-4">Employee</th>
-                    <th className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-6 py-4">Department</th>
-                    <th className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-6 py-4">Manager</th>
-                    <th className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-6 py-4">Branch</th>
-                    <th className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-6 py-4">Status</th>
-                    <th className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-6 py-4">Actions</th>
+                    <th className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-4 sm:px-5 py-3.5">Employee</th>
+                    <th className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-4 sm:px-5 py-3.5">Department</th>
+                    <th className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-4 sm:px-5 py-3.5">Manager</th>
+                    <th className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-4 sm:px-5 py-3.5">Branch</th>
+                    <th className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-4 sm:px-5 py-3.5">Status</th>
+                    <th className="text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-4 sm:px-5 pr-6 py-3.5 whitespace-nowrap">Actions</th>
                   </tr>
                 </thead>
                 <tbody>
                   {pagedEmployees.map((emp) => (
                     <tr key={emp._id} className="border-b border-slate-50 hover:bg-secondary/30 transition-colors">
-                      <td className="px-6 py-4">
-<div className="flex items-center gap-3">
+                      <td className="px-4 sm:px-5 py-3.5">
+                        <div className="flex items-center gap-3">
                             <Avatar name={emp.name} imageUrl={emp.profileImage} size="md" gender={emp.gender} />
                             <div>
                             <p className="text-sm font-medium text-slate-800">{emp.name}</p>
@@ -385,22 +385,22 @@ const response = (await axiosInstance.get("/employees")) as unknown as { data: I
                           </div>
                         </div>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-4 sm:px-5 py-3.5">
                         <span className="text-sm text-slate-700">{emp.department?.name || "-"}</span>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-4 sm:px-5 py-3.5">
                         <span className="text-sm text-slate-700">{emp.manager?.name || "-"}</span>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-4 sm:px-5 py-3.5">
                         <span className="text-sm text-slate-700">{emp.branch?.name || "-"}</span>
                       </td>
-                      <td className="px-6 py-4">
+                      <td className="px-4 sm:px-5 py-3.5 whitespace-nowrap">
                         <span className={`inline-flex px-3 py-1 rounded-full text-xs font-medium ${emp.status === "active" ? "bg-secondary text-primary" : "bg-red-100 text-red-700"}`}>
                           {emp.status || "active"}
                         </span>
                       </td>
-                      <td className="px-6 py-4">
-                        <div className="flex items-center gap-1">
+                      <td className="px-4 sm:px-5 pr-6 py-3.5 whitespace-nowrap text-right">
+                        <div className="flex items-center justify-end gap-1">
                           <button type="button" onClick={() => setViewEmployee(emp)} aria-label={`View profile of ${emp.name}`} className="p-2 rounded-xl text-primary hover:bg-secondary transition-colors" title="View profile">
                             <Eye size={16} />
                           </button>
@@ -828,8 +828,18 @@ function CreateEmployeeModal({
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (!form.employeeId.trim()) {
+      toast.error("Employee ID is required");
+      return;
+    }
+
     if (!form.name.trim() || form.name.trim().length < 2) {
       toast.error("Full name must be at least 2 characters");
+      return;
+    }
+
+    if (!form.email.trim()) {
+      toast.error("Email is required");
       return;
     }
 
@@ -908,7 +918,7 @@ function CreateEmployeeModal({
             <button type="button" onClick={onClose} aria-label="Close modal" className="p-2 rounded-xl hover:bg-slate-100 text-slate-400"><X size={20} /></button>
           </div>
         </div>
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4">
           {/* Quick-fill banner for Owner / Super Admin to create their own Employee profile */}
           {authUser?.email && !ownerHasEmployeeProfile && form.email.toLowerCase() !== authUser.email.toLowerCase() && (
             <div className="rounded-xl border border-primary/25 bg-secondary/40 p-3.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
@@ -942,21 +952,21 @@ function CreateEmployeeModal({
           />
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="create-emp-id" className="block text-sm font-medium text-slate-700 mb-1">Employee ID</label>
+              <label htmlFor="create-emp-id" className="block text-sm font-medium text-slate-700 mb-1">Employee ID *</label>
               <input id="create-emp-id" type="text" value={form.employeeId} onChange={(e) => setForm({ ...form, employeeId: e.target.value })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
             </div>
             <div>
-              <label htmlFor="create-emp-name" className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
+              <label htmlFor="create-emp-name" className="block text-sm font-medium text-slate-700 mb-1">Full Name *</label>
               <input id="create-emp-name" type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
             </div>
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="create-emp-email" className="block text-sm font-medium text-slate-700 mb-1">Email</label>
+              <label htmlFor="create-emp-email" className="block text-sm font-medium text-slate-700 mb-1">Email *</label>
               <input id="create-emp-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
             </div>
             <div>
-              <label htmlFor="create-emp-phone" className="block text-sm font-medium text-slate-700 mb-1">Phone</label>
+              <label htmlFor="create-emp-phone" className="block text-sm font-medium text-slate-700 mb-1">Phone *</label>
               <input id="create-emp-phone" type="tel" inputMode="numeric" pattern="[0-9]*" maxLength={15} minLength={7} placeholder="Numbers only" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, "") })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
             </div>
           </div>
@@ -987,7 +997,7 @@ function CreateEmployeeModal({
             />
             <div>
               <BSCalendarInput
-                label="Joining Date"
+                label="Joining Date *"
                 value={form.joiningDate ? parseLocalDate(form.joiningDate) : null}
                 onChange={(d) => setForm({ ...form, joiningDate: d ? toLocalDateInput(d) : "" })}
                 placeholder="Select joining date"
@@ -1146,6 +1156,11 @@ function EditEmployeeModal({ employee, onClose, onUpdated, lockedBranch, manager
       return;
     }
 
+    if (!form.email.trim()) {
+      toast.error("Email is required");
+      return;
+    }
+
     if (!/^[0-9]{7,15}$/.test(form.phone.trim())) {
       toast.error("Phone must contain numbers only (7-15 digits)");
       return;
@@ -1200,7 +1215,7 @@ function EditEmployeeModal({ employee, onClose, onUpdated, lockedBranch, manager
           <h3 className="font-bold text-lg text-slate-900">Edit Employee</h3>
           <button type="button" onClick={onClose} aria-label="Close modal" className="p-2 rounded-xl hover:bg-slate-100 text-slate-400"><X size={20} /></button>
         </div>
-        <form onSubmit={handleSubmit} className="p-6 space-y-4">
+        <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4">
           {/* Photo upload - super_admin/hr_admin lai matra; manager lai readonly avatar */}
           {managerMode ? (
             <div className="flex items-center gap-3">
@@ -1231,16 +1246,16 @@ function EditEmployeeModal({ employee, onClose, onUpdated, lockedBranch, manager
             />
           )}
           <div>
-            <label htmlFor="edit-emp-name" className="block text-sm font-medium text-slate-700 mb-1">Full Name</label>
+            <label htmlFor="edit-emp-name" className="block text-sm font-medium text-slate-700 mb-1">Full Name *</label>
             <input id="edit-emp-name" type="text" value={form.name} onChange={(e) => setForm({ ...form, name: e.target.value })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
           </div>
           <div className="grid grid-cols-2 gap-4">
             <div>
-              <label htmlFor="edit-emp-email" className="block text-sm font-medium text-slate-700 mb-1">Email</label>
+              <label htmlFor="edit-emp-email" className="block text-sm font-medium text-slate-700 mb-1">Email *</label>
               <input id="edit-emp-email" type="email" value={form.email} onChange={(e) => setForm({ ...form, email: e.target.value })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
             </div>
             <div>
-              <label htmlFor="edit-emp-phone" className="block text-sm font-medium text-slate-700 mb-1">Phone</label>
+              <label htmlFor="edit-emp-phone" className="block text-sm font-medium text-slate-700 mb-1">Phone *</label>
               <input id="edit-emp-phone" type="tel" inputMode="numeric" pattern="[0-9]*" maxLength={15} minLength={7} placeholder="Numbers only" value={form.phone} onChange={(e) => setForm({ ...form, phone: e.target.value.replace(/\D/g, "") })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
             </div>
           </div>

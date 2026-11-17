@@ -135,6 +135,11 @@ export default function Holidays() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
 
+    if (!form.title.trim()) {
+      toast.error("Please enter a holiday title");
+      return;
+    }
+
     // end date khali = single-day; natra strictly pachi huna parcha
     if (!form.startDate) {
       toast.error("Please select a start date");
@@ -241,7 +246,7 @@ export default function Holidays() {
                   <th className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-6 py-4">Dates</th>
                   <th className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-6 py-4">Applies To</th>
                   <th className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-6 py-4">Gender</th>
-                  <th className="text-left text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-6 py-4">Actions</th>
+                  <th className="text-right text-[11px] font-semibold text-slate-500 uppercase tracking-wider px-6 py-4 whitespace-nowrap">Actions</th>
                 </tr>
               </thead>
               <tbody>
@@ -263,22 +268,23 @@ export default function Holidays() {
                       {h.endDate && h.startDate !== h.endDate && ` — ${fmtDate(h.endDate, calPref)}`}
                     </td>
                     <td className="px-6 py-4">
-                      <span className={`inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium ${
-                        h.appliesTo === "all" ? "bg-secondary text-primary" : "bg-secondary text-primary"
-                      }`}>
-                        {h.appliesTo === "all" ? <Globe2 size={11} /> : <Building2 size={11} />}
-                        {scopeLabel(h)}
+                      <span
+                        title={scopeLabel(h)}
+                        className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-secondary text-primary max-w-[200px] sm:max-w-[260px]"
+                      >
+                        {h.appliesTo === "all" ? <Globe2 size={11} className="shrink-0" /> : <Building2 size={11} className="shrink-0" />}
+                        <span className="truncate">{scopeLabel(h)}</span>
                       </span>
                     </td>
-                    <td className="px-6 py-4">
+                    <td className="px-6 py-4 whitespace-nowrap">
                       <span className={`inline-block px-2.5 py-1 rounded-full text-[11px] font-medium ${
                         h.gender === "both" ? "bg-slate-100 text-slate-600" : "bg-pink-100 text-pink-700"
                       }`}>
                         {genderLabel(h.gender)}
                       </span>
                     </td>
-                    <td className="px-6 py-4">
-                      <div className="flex items-center gap-1">
+                    <td className="px-6 py-4 whitespace-nowrap text-right">
+                      <div className="flex items-center justify-end gap-1">
                         <button onClick={() => openEdit(h)} aria-label={`Edit ${h.title}`} className="p-2 rounded-xl text-amber-500 hover:bg-amber-50 transition-colors" title="Edit holiday">
                           <Edit3 size={16} />
                         </button>
@@ -311,9 +317,9 @@ export default function Holidays() {
               <h3 id="holiday-modal-title" className="font-bold text-lg text-slate-900">{editHoliday ? "Edit Holiday" : "Add Holiday"}</h3>
               <button onClick={() => setShowModal(false)} aria-label="Close modal" className="p-2 rounded-xl hover:bg-slate-100 text-slate-400"><X size={20} /></button>
             </div>
-            <form onSubmit={handleSubmit} className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
+            <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
               <div>
-                <label htmlFor="holiday-title" className="block text-sm font-medium text-slate-700 mb-1">Title</label>
+                <label htmlFor="holiday-title" className="block text-sm font-medium text-slate-700 mb-1">Title *</label>
                 <input id="holiday-title" type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Dashain Holiday, Women's Day" className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
               </div>
 
@@ -329,7 +335,7 @@ export default function Holidays() {
                       endDate: form.endDate && s && form.endDate <= s ? "" : form.endDate,
                     });
                   }}
-                  label="Start Date"
+                  label="Start Date *"
                   placeholder="Select start"
                   max={form.endDate ? addDays(parseLocalDate(form.endDate), -1) : undefined}
                 />

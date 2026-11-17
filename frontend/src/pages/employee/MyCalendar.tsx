@@ -55,10 +55,10 @@ const STATUS_STYLES: Record<string, { cell: string; solid: string; text: string;
 
 // Event type colors
 const EVENT_TYPE_STYLE: Record<string, { cell: string; solid: string; text: string; border: string; label: string }> = {
-  company_event: { cell: "bg-violet-50 border-violet-300", solid: "bg-violet-500", text: "text-violet-600", border: "border-violet-300", label: "Event" },
+  company_event: { cell: "bg-violet-50 border-violet-300", solid: "bg-violet-500", text: "text-violet-600", border: "border-violet-300", label: "Company Event" },
   staff_training: { cell: "bg-blue-50 border-blue-300", solid: "bg-blue-500", text: "text-blue-600", border: "border-blue-300", label: "Training" },
   meeting: { cell: "bg-amber-50 border-amber-300", solid: "bg-amber-500", text: "text-amber-600", border: "border-amber-300", label: "Meeting" },
-  other: { cell: "bg-slate-50 border-slate-300", solid: "bg-slate-400", text: "text-slate-500", border: "border-slate-300", label: "Event" },
+  other: { cell: "bg-slate-50 border-slate-300", solid: "bg-slate-400", text: "text-slate-500", border: "border-slate-300", label: "Other" },
 };
 
 function LegendList({ styles }: { styles: Record<string, { solid: string; label: string }> }) {

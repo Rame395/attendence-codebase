@@ -471,7 +471,7 @@ export default function Attendance() {
       </div>
 
       {/* Filters row - cascading: Branch → Department → Designation → Employee */}
-      <div className="bg-white rounded-2xl border border-border p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-3">
+      <div className="bg-white rounded-2xl border border-border p-4 grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-3">
         <div>
           <label htmlFor="att-filter-branch" className="block text-[11px] font-medium text-slate-500 mb-1">Branch</label>
           <select
@@ -495,7 +495,7 @@ export default function Attendance() {
             disabled={!branchFilter}
             className="w-full rounded-xl border border-border px-3 py-2.5 text-sm bg-white outline-none focus:border-primary disabled:bg-slate-50 disabled:text-slate-400"
           >
-            <option value="">{branchFilter ? "All Departments" : "Select branch first"}</option>
+            <option value="">{branchFilter ? "All Departments" : "Select branch"}</option>
             {departments.map((dept) => (
               <option key={dept._id} value={dept._id}>{dept.name}</option>
             ))}
@@ -510,7 +510,7 @@ export default function Attendance() {
             disabled={!branchFilter}
             className="w-full rounded-xl border border-border px-3 py-2.5 text-sm bg-white outline-none focus:border-primary disabled:bg-slate-50 disabled:text-slate-400"
           >
-            <option value="">{branchFilter ? "All Designations" : "Select branch first"}</option>
+            <option value="">{branchFilter ? "All Designations" : "Select branch"}</option>
             {designations.map((des) => (
               <option key={des._id} value={des._id}>{des.name}</option>
             ))}
@@ -525,7 +525,7 @@ export default function Attendance() {
             disabled={!branchFilter}
             className="w-full rounded-xl border border-border px-3 py-2.5 text-sm bg-white outline-none focus:border-primary disabled:bg-slate-50 disabled:text-slate-400"
           >
-            <option value="">{!branchFilter ? "Select branch first" : employeesLoading ? "Loading..." : departmentFilter ? "All of dept" : "All Employees"}</option>
+            <option value="">{!branchFilter ? "Select branch" : employeesLoading ? "Loading..." : departmentFilter ? "All of dept" : "All Employees"}</option>
             {employees.map((emp) => (
               <option key={emp._id} value={emp._id}>{emp.name}</option>
             ))}
