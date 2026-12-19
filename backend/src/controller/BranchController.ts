@@ -164,6 +164,79 @@ class BranchController {
             next(error);
         }
     };
+
+    getQrToken = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const { id } = req.params;
+            if (Array.isArray(id)) {
+                throw { code: 400, message: "Invalid branch ID" };
+            }
+
+            const branch: any = await BranchService.ensureQrToken(id);
+            if (!branch) {
+                throw { code: 404, message: "Branch not found" };
+            }
+
+            res.json({
+                data: {
+                    _id: branch._id,
+                    name: branch.name,
+                    code: branch.code,
+                    address: branch.address,
+                    qrToken: branch.qrToken,
+                },
+                message: "Branch QR token fetched successfully",
+                meta: null,
+            });
+        } catch (error) {
+            next(error);
+        }
+    };
+
+    regenerateQrToken = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const { id } = req.params;
+            if (Array.isArray(id)) {
+                throw { code: 400, message: "Invalid branch ID" };
+            }
+
+            const branch: any = await BranchService.regenerateQrToken(
+                id,
+                req.loggedInUser?._id?.toString() ?? null,
+            );
+            if (!branch) {
+                throw { code: 404, message: "Branch not found" };
+            }
+
+            await AuditLogService.logAction(
+                req.loggedInUser?._id?.toString(),
+                "Branch QR Regenerated",
+                "branch",
+                {
+                    targetId: id,
+                    newData: {
+                        name: branch.name,
+                        code: branch.code,
+                    },
+                    ipAddress: req.ip,
+                },
+            );
+
+            res.json({
+                data: {
+                    _id: branch._id,
+                    name: branch.name,
+                    code: branch.code,
+                    address: branch.address,
+                    qrToken: branch.qrToken,
+                },
+                message: "Branch QR code regenerated successfully",
+                meta: null,
+            });
+        } catch (error) {
+            next(error);
+        }
+    };
 }
 
 export default BranchController;

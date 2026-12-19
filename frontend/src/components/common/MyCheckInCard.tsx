@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState } from "react";
-import { LogIn, LogOut, MapPin, CheckCircle2 } from "lucide-react";
+import { LogIn, LogOut, MapPin, CheckCircle2, QrCode } from "lucide-react";
 import { toast } from "sonner";
 import axiosInstance from "../../config/ApiClient";
 import { getErrorMessage } from "../../lib/getErrorMessage";
+import { useAppSelector } from "../../lib/hooks/redux";
 import { useTodayHoliday } from "../../lib/hooks/useTodayHoliday";
+import { useQrAttendance } from "../../lib/hooks/useQrAttendance";
 import { formatTime } from "../../lib/nepali-date";
 import LocationConfirmDialog from "./LocationConfirmDialog";
+import QrScannerModal from "./QrScannerModal";
 
 interface ITodayStatus {
   checkedIn: boolean;
@@ -21,6 +24,8 @@ interface ITodayStatus {
 
 // manager / hr_admin le aafai check-in/out garne card (admin dashboard ma)
 export default function MyCheckInCard() {
+  const { authUser } = useAppSelector((state) => state.auth);
+  const canUseQr = authUser?.role === "manager";
   const [status, setStatus] = useState<ITodayStatus>({ checkedIn: false, checkedOut: false, today: null });
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -87,6 +92,11 @@ export default function MyCheckInCard() {
     setConfirmOpen(true);
   };
 
+  const { scannerOpen, setScannerOpen, qrSubmitting, handleQrScanned } = useQrAttendance({
+    enabled: canUseQr,
+    onSuccess: () => void fetchStatus(true),
+  });
+
   if (loading) {
     return (
       <div className="rounded-2xl bg-white border border-border p-5 flex items-center gap-3 text-slate-500 text-sm">
@@ -143,14 +153,28 @@ export default function MyCheckInCard() {
             )}
           </div>
           {!done && !(todayHoliday && !status.checkedIn) ? (
-            <button
-              onClick={() => openConfirm(status.checkedIn ? "checkout" : "checkin")}
-              disabled={submitting}
-              className="shrink-0 inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white text-primary text-sm font-bold shadow hover:scale-[1.02] transition-all disabled:opacity-60 disabled:pointer-events-none"
-            >
-              {status.checkedIn ? <LogOut size={16} /> : <LogIn size={16} />}
-              {submitting ? "Submitting..." : status.checkedIn ? "Check Out" : "Check In"}
-            </button>
+            <div className="flex items-center gap-2.5 shrink-0">
+              <button
+                onClick={() => openConfirm(status.checkedIn ? "checkout" : "checkin")}
+                disabled={submitting || qrSubmitting}
+                className="shrink-0 inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white text-primary text-sm font-bold shadow hover:scale-[1.02] transition-all disabled:opacity-60 disabled:pointer-events-none"
+              >
+                {status.checkedIn ? <LogOut size={16} /> : <LogIn size={16} />}
+                {submitting ? "Submitting..." : status.checkedIn ? "Check Out" : "Check In"}
+              </button>
+              {canUseQr && (
+                <button
+                  type="button"
+                  onClick={() => setScannerOpen(true)}
+                  disabled={submitting || qrSubmitting}
+                  aria-label="Scan branch QR for attendance"
+                  className="shrink-0 inline-flex items-center justify-center gap-2 px-4 py-3 rounded-xl bg-white/15 hover:bg-white/25 text-white border border-white/20 text-sm font-semibold transition-all disabled:opacity-60 disabled:pointer-events-none"
+                >
+                  <QrCode size={16} />
+                  <span>{qrSubmitting ? "Scanning..." : "Scan QR"}</span>
+                </button>
+              )}
+            </div>
           ) : null}
         </div>
       </div>
@@ -161,6 +185,14 @@ export default function MyCheckInCard() {
         onConfirm={handleConfirm}
         label={confirmAction === "checkin" ? "Check In" : "Check Out"}
       />
+
+      {canUseQr && (
+        <QrScannerModal
+          open={scannerOpen}
+          onClose={() => setScannerOpen(false)}
+          onScanned={handleQrScanned}
+        />
+      )}
     </>
   );
 }

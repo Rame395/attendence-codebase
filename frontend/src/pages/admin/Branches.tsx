@@ -1,9 +1,10 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2, MapPin, Edit3, ChevronLeft, ChevronRight } from "lucide-react";
+import { Plus, Trash2, MapPin, Edit3, ChevronLeft, ChevronRight, QrCode } from "lucide-react";
 import { toast } from "sonner";
 import axiosInstance from "../../config/ApiClient";
 import EntityCreateModal from "../../components/common/EntityCreateModal";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
+import BranchQrModal from "../../components/common/BranchQrModal";
 
 // card grid (3-col) ko lagi valid per-page options - default 9 include huncha
 const BRANCH_PAGE_SIZE_OPTIONS = [6, 9, 12, 15, 24];
@@ -26,6 +27,7 @@ export default function Branches() {
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editBranch, setEditBranch] = useState<IBranch | null>(null);
+  const [qrBranch, setQrBranch] = useState<IBranch | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<IBranch | null>(null);
   const [isDeleting, setIsDeleting] = useState(false);
   const [page, setPage] = useState(1);
@@ -147,9 +149,17 @@ export default function Branches() {
                   )}
                 </div>
 
-                <div className="flex gap-2 mt-3">
+                <div className="flex items-center gap-2 mt-3">
                   <button type="button" onClick={() => openEdit(b)} aria-label={`Edit ${b.name}`} title="Edit" className="p-2 rounded-xl text-amber-500 hover:bg-amber-50 transition-colors"><Edit3 size={14} /></button>
                   <button type="button" onClick={() => setDeleteTarget(b)} aria-label={`Delete ${b.name}`} title="Delete" className="p-2 rounded-xl text-red-500 hover:bg-red-50 transition-colors"><Trash2 size={14} /></button>
+                  <button
+                    type="button"
+                    onClick={() => setQrBranch(b)}
+                    aria-label={`View QR code for ${b.name}`}
+                    className="ml-auto inline-flex items-center gap-1.5 px-3 py-1.5 rounded-xl bg-primary/10 text-primary hover:bg-primary/20 text-xs font-semibold transition-colors"
+                  >
+                    <QrCode size={13} /> Branch QR
+                  </button>
                 </div>
               </div>
             ))}
@@ -236,6 +246,12 @@ export default function Branches() {
         ]}
         confirmLabel="Delete branch"
         isLoading={isDeleting}
+      />
+
+      <BranchQrModal
+        branchId={qrBranch?._id || null}
+        branchName={qrBranch?.name}
+        onClose={() => setQrBranch(null)}
       />
     </div>
   );

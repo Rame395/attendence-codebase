@@ -5,7 +5,7 @@ import { allowRoles } from "../middlewares/RoleMiddleware.js";
 import { requireAnyPermission, requirePermissions } from "../middlewares/PermissionMiddleware.js";
 import bodyValidator from "../middlewares/ValidationMiddleware.js";
 import AttendanceController from "../controller/AttendanceController.js";
-import { MarkAttendanceDTO, UpdateAttendanceDTO } from "../request/AttendanceRequest.js";
+import { MarkAttendanceDTO, QrScanDTO, UpdateAttendanceDTO } from "../request/AttendanceRequest.js";
 
 const router = Router();
 const controller = new AttendanceController();
@@ -22,6 +22,14 @@ router.post(
     checkLogin(),
     allowRoles("employee", "manager", "hr_admin", "super_admin"),
     controller.checkOut,
+);
+
+router.post(
+    "/qr-scan",
+    checkLogin(),
+    allowRoles("employee", "manager"),
+    bodyValidator(QrScanDTO),
+    controller.qrScan,
 );
 
 // admin/HR le manually attendance mark/edit garne (audit log sangai)

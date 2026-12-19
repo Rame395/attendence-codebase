@@ -11,14 +11,21 @@ const EventSchema = new mongoose.Schema(
 
     type: {
       type: String,
-      enum: [
-        "holiday",
-        "company_event",
-        "staff_training",
-        "meeting",
-        "other",
-      ],
+      trim: true,
       required: true,
+      default: "company_event",
+    },
+
+    typeLabel: {
+      type: String,
+      default: null,
+      trim: true,
+    },
+
+    typeColor: {
+      type: String,
+      default: null,
+      trim: true,
     },
 
     date: {

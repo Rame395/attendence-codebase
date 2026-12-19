@@ -40,6 +40,24 @@ class AttendanceController {
         }
     };
 
+    qrScan = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const userId = req.loggedInUser?._id;
+            const result = await AttendanceService.qrScanAttendance(userId, req.body);
+
+            res.json({
+                data: result,
+                message:
+                    result.action === "check_in"
+                        ? `Check-in successful at ${result.branchName}`
+                        : `Check-out successful at ${result.branchName}`,
+                meta: null,
+            });
+        } catch (error) {
+            next(error);
+        }
+    };
+
     // aaja ko status - employee dashboard ko lagi
     todayStatus = async (req: Request, res: Response, next: NextFunction) => {
         try {

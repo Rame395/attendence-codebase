@@ -1,19 +1,15 @@
 import z from "zod";
 
-// event type enum - model sanga match garne
-export const eventTypeEnum = z.enum([
-    "holiday",
-    "company_event",
-    "staff_training",
-    "meeting",
-    "other",
-]);
+// event type - built-in or dynamic custom CalendarType slug
+export const eventTypeEnum = z.string().trim().min(1, "Event type is required");
 
 const dateSchema = z.string().datetime().or(z.string().regex(/^\d{4}-\d{2}-\d{2}$/));
 
 const BaseEventSchema = z.object({
     title: z.string().min(2).max(200),
     type: eventTypeEnum,
+    typeLabel: z.string().trim().optional().nullable(),
+    typeColor: z.string().trim().regex(/^#[0-9a-fA-F]{6}$/).optional().nullable(),
     date: dateSchema,
     startTime: z.string().optional(),
     endTime: z.string().optional(),

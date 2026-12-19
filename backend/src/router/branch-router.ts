@@ -10,6 +10,20 @@ const branchRouter = Router();
 const ctrl = new BranchController();
 
 branchRouter.get("/", checkLogin(), ctrl.getAll);
+branchRouter.get(
+    "/:id/qr",
+    checkLogin(),
+    allowRoles("super_admin", "hr_admin"),
+    requirePermissions("branches"),
+    ctrl.getQrToken,
+);
+branchRouter.post(
+    "/:id/qr/regenerate",
+    checkLogin(),
+    allowRoles("super_admin"),
+    requirePermissions("branches"),
+    ctrl.regenerateQrToken,
+);
 branchRouter.get("/:id", checkLogin(), ctrl.getSingle);
 branchRouter.post(
     "/",

@@ -11,15 +11,18 @@ import {
   CalendarCheck,
   Bell,
   ChevronRight,
+  QrCode,
 } from "lucide-react";
 import { toast } from "sonner";
 import axiosInstance from "../../config/ApiClient";
 import { useTodayHoliday } from "../../lib/hooks/useTodayHoliday";
+import { useQrAttendance } from "../../lib/hooks/useQrAttendance";
 import { formatDateDual, formatWorkingMinutes, formatTime } from "../../lib/nepali-date";
 import { useCalendarPreference } from "../../lib/hooks/useCalendarPreference";
 import PWAInstallBanner from "../../components/pwa/PWAInstallBanner";
 import Avatar from "../../components/common/Avatar";
 import LocationConfirmDialog from "../../components/common/LocationConfirmDialog";
+import QrScannerModal from "../../components/common/QrScannerModal";
 
 interface ITodayStatus {
   checkedIn: boolean;
@@ -165,6 +168,11 @@ export default function EmployeeDashboard() {
     setConfirmOpen(true);
   };
 
+  const { scannerOpen, setScannerOpen, qrSubmitting, handleQrScanned } = useQrAttendance({
+    enabled: true,
+    onSuccess: fetchData,
+  });
+
   const now = clock;
   const hour = now.getHours();
   const greeting = hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : "Good Evening";
@@ -240,14 +248,26 @@ export default function EmployeeDashboard() {
             ) : (
               <>
                 <p className="text-sm text-slate-300">You have not checked in yet</p>
-                <button
-                  onClick={() => openConfirm("checkin")}
-                  disabled={submitting}
-                  className="group mt-4 w-full py-4 rounded-2xl bg-secondary text-primary hover:bg-secondary-hover active:scale-[0.98] transition-all font-bold text-base tracking-wide disabled:opacity-60 flex items-center justify-center gap-2 shadow-lg shadow-black/10"
-                >
-                  <LogIn size={19} className="transition-transform group-hover:translate-x-0.5" />
-                  {submitting ? "Submitting..." : "CHECK IN"}
-                </button>
+                <div className="mt-4 flex gap-3">
+                  <button
+                    onClick={() => openConfirm("checkin")}
+                    disabled={submitting || qrSubmitting}
+                    className="group flex-1 py-4 rounded-2xl bg-secondary text-primary hover:bg-secondary-hover active:scale-[0.98] transition-all font-bold text-base tracking-wide disabled:opacity-60 flex items-center justify-center gap-2 shadow-lg shadow-black/10"
+                  >
+                    <LogIn size={19} className="transition-transform group-hover:translate-x-0.5" />
+                    {submitting ? "Submitting..." : "CHECK IN"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setScannerOpen(true)}
+                    disabled={submitting || qrSubmitting}
+                    aria-label="Scan branch QR to check in"
+                    className="shrink-0 px-5 py-4 rounded-2xl bg-white/15 hover:bg-white/25 text-white border border-white/20 active:scale-[0.98] transition-all font-semibold text-sm disabled:opacity-60 flex items-center justify-center gap-2"
+                  >
+                    <QrCode size={18} />
+                    <span>{qrSubmitting ? "Scanning..." : "Scan QR"}</span>
+                  </button>
+                </div>
               </>
             )
           ) : !status.checkedOut ? (
@@ -275,14 +295,26 @@ export default function EmployeeDashboard() {
                 </div>
               </div>
 
-              <button
-                onClick={() => openConfirm("checkout")}
-                disabled={submitting}
-                className="group mt-5 w-full py-4 rounded-2xl bg-white text-primary hover:bg-secondary active:scale-[0.98] transition-all font-bold text-base tracking-wide disabled:opacity-60 flex items-center justify-center gap-2 shadow-lg shadow-black/10"
-              >
-                <LogOut size={19} className="transition-transform group-hover:translate-x-0.5" />
-                {submitting ? "Submitting..." : "CHECK OUT"}
-              </button>
+              <div className="mt-5 flex gap-3">
+                <button
+                  onClick={() => openConfirm("checkout")}
+                  disabled={submitting || qrSubmitting}
+                  className="group flex-1 py-4 rounded-2xl bg-white text-primary hover:bg-secondary active:scale-[0.98] transition-all font-bold text-base tracking-wide disabled:opacity-60 flex items-center justify-center gap-2 shadow-lg shadow-black/10"
+                >
+                  <LogOut size={19} className="transition-transform group-hover:translate-x-0.5" />
+                  {submitting ? "Submitting..." : "CHECK OUT"}
+                </button>
+                <button
+                  type="button"
+                  onClick={() => setScannerOpen(true)}
+                  disabled={submitting || qrSubmitting}
+                  aria-label="Scan branch QR to check out"
+                  className="shrink-0 px-5 py-4 rounded-2xl bg-white/15 hover:bg-white/25 text-white border border-white/20 active:scale-[0.98] transition-all font-semibold text-sm disabled:opacity-60 flex items-center justify-center gap-2"
+                >
+                  <QrCode size={18} />
+                  <span>{qrSubmitting ? "Scanning..." : "Scan QR"}</span>
+                </button>
+              </div>
             </>
           ) : (
             <>
@@ -372,6 +404,12 @@ export default function EmployeeDashboard() {
         onClose={() => setConfirmOpen(false)}
         onConfirm={handleConfirm}
         label={confirmAction === "checkin" ? "Check In" : "Check Out"}
+      />
+
+      <QrScannerModal
+        open={scannerOpen}
+        onClose={() => setScannerOpen(false)}
+        onScanned={handleQrScanned}
       />
     </div>
   );

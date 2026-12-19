@@ -27,6 +27,7 @@ import {
   ChevronRight,
   Smartphone,
   Download,
+  Wallet,
 } from "lucide-react";
 import PWAInstallBanner from "../../pwa/PWAInstallBanner";
 import { usePWAInstall } from "../../../lib/hooks/usePWAInstall";
@@ -332,6 +333,22 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
                 </NavLink>
               </li>
             </AllowAccess>
+            <AllowAccess role={["super_admin", "hr_admin"]} permission="salaries">
+              <li>
+                <NavLink to="/admin/salaries" className={navClass} onClick={handleNavClick} title={collapsed ? "Salary Ledger" : undefined}>
+                  <Wallet className="size-4 shrink-0" />
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Salary Ledger</span>
+                </NavLink>
+              </li>
+            </AllowAccess>
+            <AllowAccess role={["manager"]}>
+              <li>
+                <NavLink to="/admin/my-salary" className={navClass} onClick={handleNavClick} title={collapsed ? "My Salary" : undefined}>
+                  <Wallet className="size-4 shrink-0" />
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>My Salary</span>
+                </NavLink>
+              </li>
+            </AllowAccess>
 
             {/* 4. Configuration */}
             <AllowAccess role="super_admin" permission={["settings"]}>
@@ -393,6 +410,12 @@ export const AdminSidebar = ({ open, onClose, collapsed, onToggleCollapse, badge
                   <Wrench className="size-4 shrink-0" />
                   <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>Request Correction</span>
                   {renderBadge(badgeCounts?.corrections)}
+                </NavLink>
+              </li>
+              <li>
+                <NavLink to="/employee/salary" className={navClass} onClick={handleNavClick} title={collapsed ? "My Salary" : undefined}>
+                  <Wallet className="size-4 shrink-0" />
+                  <span className={`${collapsed ? "md:hidden" : ""} whitespace-nowrap`}>My Salary</span>
                 </NavLink>
               </li>
             </AllowAccess>

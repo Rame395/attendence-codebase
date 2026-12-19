@@ -34,3 +34,11 @@ export const UpdateAttendanceDTO = z.object({
     reason: z.string().optional(),
     workingMinutes: z.number().optional(),
 });
+
+// printed branch QR + GPS geofence scan
+export const QrScanDTO = z.object({
+    qrToken: z.string().trim().min(8, "Invalid QR code"),
+    latitude: z.number(),
+    longitude: z.number(),
+    accuracy: z.number().optional(),
+});

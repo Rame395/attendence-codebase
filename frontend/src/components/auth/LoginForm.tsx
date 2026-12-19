@@ -18,6 +18,7 @@ import {
 
 import {
   useNavigate,
+  useSearchParams,
 } from "react-router-dom";
 
 import { toast } from "sonner";
@@ -29,6 +30,7 @@ export default function LoginForm() {
   const dispatch = useAppDispatch();
 
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
 
   const [showPassword, setShowPassword] = useState(false);
 
@@ -69,12 +71,15 @@ export default function LoginForm() {
       }
 
       // role based redirect: employee -> /employee, platform_admin -> /PlatformAdmin, aru -> /admin
+      const redirectParam = searchParams.get("redirect");
+      const safeRedirect = redirectParam && redirectParam.startsWith("/") ? redirectParam : null;
       const target =
-        result.user.role === "employee"
+        safeRedirect ||
+        (result.user.role === "employee"
           ? "/employee"
           : result.user.role === "platform_admin"
             ? "/PlatformAdmin"
-            : "/admin";
+            : "/admin");
       navigate(target);
 
     } catch (error) {

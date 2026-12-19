@@ -5,6 +5,7 @@ import MyLeaves from "../../pages/employee/MyLeaves";
 import Notifications from "../../pages/employee/Notifications";
 import CompanyEvents from "../../pages/employee/CompanyEvents";
 import RequestCorrection from "../../pages/employee/RequestCorrection";
+import MySalary from "../../pages/employee/MySalary";
 import MyProfile from "../../pages/admin/MyProfile";
 import ProtectedRoute from "../../components/auth/ProtectedRoute";
 
@@ -23,6 +24,7 @@ export const EmployeeRouter = [
           { path: "notifications", Component: Notifications },
           { path: "events", Component: CompanyEvents },
           { path: "corrections", Component: RequestCorrection },
+          { path: "salary", Component: MySalary },
           { path: "profile", Component: MyProfile },
         ],
       },

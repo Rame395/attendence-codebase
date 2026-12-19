@@ -38,6 +38,11 @@ const BranchSchema = new mongoose.Schema(
       type: Number,
       default: 20,
     },
+    qrToken: {
+      type: String,
+      default: null,
+      index: true,
+    },
     status: {
       type: String,
       enum: ["active", "inactive"],

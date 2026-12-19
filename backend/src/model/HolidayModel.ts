@@ -25,10 +25,29 @@ const HolidaySchema = new mongoose.Schema(
             required: true,
         },
 
-        // kun lai apply hunchha: sabai / specific branch / specific department
+        // dynamic holiday type + color (default: holiday)
+        type: {
+            type: String,
+            default: "holiday",
+            trim: true,
+        },
+
+        typeLabel: {
+            type: String,
+            default: null,
+            trim: true,
+        },
+
+        typeColor: {
+            type: String,
+            default: null,
+            trim: true,
+        },
+
+        // kun lai apply hunchha: sabai / specific branch / specific department / specific employee
         appliesTo: {
             type: String,
-            enum: ["all", "branch", "department"],
+            enum: ["all", "branch", "department", "employee"],
             default: "all",
         },
 
@@ -43,6 +62,13 @@ const HolidaySchema = new mongoose.Schema(
             {
                 type: mongoose.Types.ObjectId,
                 ref: "Department",
+            },
+        ],
+
+        employees: [
+            {
+                type: mongoose.Types.ObjectId,
+                ref: "Employee",
             },
         ],
 

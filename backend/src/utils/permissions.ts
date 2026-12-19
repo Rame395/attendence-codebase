@@ -15,6 +15,7 @@ export const PERMISSION_KEYS = [
   "holidays",
   "events",
   "calendar",
+  "salaries",
   "settings",
 ] as const;
 
@@ -36,6 +37,7 @@ export const PERMISSION_LABELS: Record<PermissionKey, string> = {
   holidays: "Holidays",
   events: "Events",
   calendar: "My Calendar",
+  salaries: "Salary Ledger",
   settings: "Settings",
 };
 

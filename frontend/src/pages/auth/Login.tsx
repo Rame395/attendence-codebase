@@ -1,17 +1,20 @@
 import LoginForm from "../../components/auth/LoginForm";
-import { Navigate } from "react-router-dom";
+import { Navigate, useSearchParams } from "react-router-dom";
 import { useAppSelector } from "../../lib/hooks/redux";
 import Logo from "../../components/logo/Logo";
 
 export default function Login() {
+  const [searchParams] = useSearchParams();
   const { isAuthenticated, authUser } = useAppSelector(
     (state) => state.auth
   );
   const { settings } = useAppSelector((state) => state.companySetting);
 
   if (isAuthenticated) {
+    const redirectParam = searchParams.get("redirect");
+    const safeRedirect = redirectParam && redirectParam.startsWith("/") ? redirectParam : null;
     // role based redirect: super_admin/ hr_admin/ manager sabai /admin ma janxa
-    const target = authUser?.role === "employee" ? "/employee" : "/admin";
+    const target = safeRedirect || (authUser?.role === "employee" ? "/employee" : "/admin");
     return (
       <Navigate
         to={target}

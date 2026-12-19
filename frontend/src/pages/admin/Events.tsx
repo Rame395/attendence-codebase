@@ -8,11 +8,14 @@ import { useCalendarPreference } from "../../lib/hooks/useCalendarPreference";
 import { useModalAccessibility } from "../../lib/hooks/useModalAccessibility";
 import BSCalendarInput from "../../components/ui/BSCalendarInput";
 import Pagination from "../../components/common/Pagination";
+import CalendarTypeSelect, { BUILTIN_EVENT_TYPES } from "../../components/common/CalendarTypeSelect";
 
 interface IEvent {
   _id: string;
   title: string;
   type: string;
+  typeLabel?: string | null;
+  typeColor?: string | null;
   date: string;
   startTime?: string;
   endTime?: string;
@@ -38,6 +41,8 @@ const EVENT_TYPES = [
 const emptyForm = {
   title: "",
   type: "company_event",
+  typeLabel: "Company Event",
+  typeColor: "#8b5cf6",
   date: "",
   startTime: "",
   endTime: "",
@@ -116,6 +121,8 @@ export default function Events() {
     setForm({
       title: ev.title,
       type: ev.type,
+      typeLabel: ev.typeLabel || EVENT_TYPES.find((t) => t.value === ev.type)?.label || ev.type,
+      typeColor: ev.typeColor || BUILTIN_EVENT_TYPES.find((t) => t.slug === ev.type)?.color || "#28469e",
       date: ev.date ? ev.date.split("T")[0] : "",
       startTime: ev.startTime || "",
       endTime: ev.endTime || "",
@@ -253,9 +260,23 @@ export default function Events() {
                       </div>
                     </td>
                     <td className="px-6 py-4">
-                      <span className={`inline-flex px-3 py-1 rounded-full text-xs font-medium ${typeStyle(ev.type)}`}>
-                        {typeLabel(ev.type)}
-                      </span>
+                      {ev.typeColor ? (
+                        <span
+                          className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full text-xs font-medium border"
+                          style={{
+                            backgroundColor: `${ev.typeColor}15`,
+                            color: ev.typeColor,
+                            borderColor: `${ev.typeColor}40`,
+                          }}
+                        >
+                          <span className="w-2 h-2 rounded-full" style={{ backgroundColor: ev.typeColor }} />
+                          {ev.typeLabel || typeLabel(ev.type)}
+                        </span>
+                      ) : (
+                        <span className={`inline-flex px-3 py-1 rounded-full text-xs font-medium ${typeStyle(ev.type)}`}>
+                          {ev.typeLabel || typeLabel(ev.type)}
+                        </span>
+                      )}
                     </td>
                     <td className="px-6 py-4">
                       <p className="text-sm text-slate-700">{formatDate(parseLocalDate(ev.date), calPref)}</p>
@@ -313,13 +334,16 @@ export default function Events() {
                 <input id="event-title" type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
               </div>
 
-              <div className="grid grid-cols-2 gap-3">
-                <div>
-                  <label htmlFor="event-type" className="block text-sm font-medium text-slate-700 mb-1">Type *</label>
-                  <select id="event-type" value={form.type} onChange={(e) => setForm({ ...form, type: e.target.value })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary">
-                    {EVENT_TYPES.map((t) => <option key={t.value} value={t.value}>{t.label}</option>)}
-                  </select>
-                </div>
+              <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+                <CalendarTypeSelect
+                  category="event"
+                  label="Type"
+                  value={form.type}
+                  onChange={(opt) =>
+                    setForm({ ...form, type: opt.slug, typeLabel: opt.name, typeColor: opt.color })
+                  }
+                  required
+                />
                 <BSCalendarInput
                   value={form.date ? parseLocalDate(form.date) : null}
                   onChange={(d) => setForm({ ...form, date: d ? toLocalDateInput(d) : "" })}

@@ -15,6 +15,8 @@ import auditLogRouter from "./audit-log-router.js";
 import reportRouter from "./report-router.js";
 import companySettingRouter from "./company-setting-router.js";
 import companyRouter from "./company-router.js";
+import calendarTypeRouter from "./calendar-type-router.js";
+import salaryRouter from "./salary-router.js";
 import requirePasswordChanged from "../middlewares/MustChangePasswordMiddleware.js";
 import { tenantContext } from "../config/tenant.js";
 
@@ -50,6 +52,8 @@ mainRouter.use("/attendance", attendanceRouter);
 mainRouter.use("/leaves", leaveRouter);
 mainRouter.use("/holidays", holidayRouter);
 mainRouter.use("/events", eventRouter);
+mainRouter.use("/calendar-types", calendarTypeRouter);
+mainRouter.use("/salaries", salaryRouter);
 mainRouter.use("/corrections", correctionRouter);
 mainRouter.use("/notifications", notificationRouter);
 mainRouter.use("/audit-logs", auditLogRouter);

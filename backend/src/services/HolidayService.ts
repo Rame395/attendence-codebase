@@ -5,6 +5,7 @@ class HolidayService {
         return await HolidayModel.find(filter)
             .populate("branches", "name code")
             .populate("departments", "name")
+            .populate("employees", "name employeeId")
             .populate("createdBy", "email")
             .sort({ startDate: 1 });
     }
@@ -13,6 +14,7 @@ class HolidayService {
         return await HolidayModel.findById(id)
             .populate("branches", "name code")
             .populate("departments", "name")
+            .populate("employees", "name employeeId")
             .populate("createdBy", "email");
     }
 
@@ -31,6 +33,7 @@ class HolidayService {
         return await HolidayModel.findByIdAndUpdate(id, data, { new: true })
             .populate("branches", "name code")
             .populate("departments", "name")
+            .populate("employees", "name employeeId")
             .populate("createdBy", "email");
     }
 
@@ -50,6 +53,7 @@ class HolidayService {
         })
             .populate("branches", "name code")
             .populate("departments", "name")
+            .populate("employees", "name employeeId")
             .sort({ startDate: 1 });
     }
 }

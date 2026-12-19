@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Plus, Trash2, Edit3, CalendarDays, X, Building2, Globe2 } from "lucide-react";
+import { Plus, Trash2, Edit3, CalendarDays, X, Building2, Globe2, UserRound } from "lucide-react";
 import { toast } from "sonner";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import axiosInstance from "../../config/ApiClient";
@@ -8,6 +8,7 @@ import { useCalendarPreference } from "../../lib/hooks/useCalendarPreference";
 import { useModalAccessibility } from "../../lib/hooks/useModalAccessibility";
 import BSCalendarInput from "../../components/ui/BSCalendarInput";
 import Pagination from "../../components/common/Pagination";
+import CalendarTypeSelect from "../../components/common/CalendarTypeSelect";
 
 interface IBranch {
   _id: string;
@@ -15,34 +16,52 @@ interface IBranch {
   code: string;
 }
 
+interface IEmployeeOpt {
+  _id: string;
+  name: string;
+  employeeId?: string;
+}
+
 interface IHoliday {
   _id: string;
   title: string;
   description?: string | null;
+  type?: string;
+  typeLabel?: string | null;
+  typeColor?: string | null;
   startDate: string;
   endDate: string;
-  appliesTo: "all" | "branch" | "department";
+  appliesTo: "all" | "branch" | "department" | "employee";
   branches?: ({ _id: string; name: string; code: string } | string)[];
+  employees?: ({ _id: string; name: string; employeeId?: string } | string)[];
   gender: "both" | "male" | "female";
 }
 
 interface IForm {
   title: string;
   description: string;
+  type: string;
+  typeLabel: string;
+  typeColor: string;
   startDate: string;
   endDate: string;
-  everyone: boolean;
+  appliesTo: "all" | "branch" | "employee";
   branches: string[];
+  employees: string[];
   gender: "both" | "male" | "female";
 }
 
 const emptyForm: IForm = {
   title: "",
   description: "",
+  type: "holiday",
+  typeLabel: "General Holiday",
+  typeColor: "#ef4444",
   startDate: "",
   endDate: "",
-  everyone: true,
+  appliesTo: "all",
   branches: [],
+  employees: [],
   gender: "both",
 };
 
@@ -65,6 +84,8 @@ export default function Holidays() {
   const calPref = useCalendarPreference();
   const [holidays, setHolidays] = useState<IHoliday[]>([]);
   const [branches, setBranches] = useState<IBranch[]>([]);
+  const [employees, setEmployees] = useState<IEmployeeOpt[]>([]);
+  const [empSearch, setEmpSearch] = useState("");
   const [loading, setLoading] = useState(true);
   const [showModal, setShowModal] = useState(false);
   const [editHoliday, setEditHoliday] = useState<IHoliday | null>(null);
@@ -91,9 +112,11 @@ export default function Holidays() {
       try {
         const holidayRes = (await axiosInstance.get("/holidays").catch(() => null)) as unknown as { data: IHoliday[] } | null;
         const branchRes = (await axiosInstance.get("/branches").catch(() => null)) as unknown as { data: IBranch[] } | null;
+        const empRes = (await axiosInstance.get("/employees", { params: { includeStaff: "true" } }).catch(() => null)) as unknown as { data: IEmployeeOpt[] } | null;
         if (!active) return;
         setHolidays(holidayRes?.data || []);
         setBranches(branchRes?.data || []);
+        setEmployees(empRes?.data || []);
       } catch {
         if (active) toast.error("Failed to fetch holidays");
       } finally {
@@ -108,18 +131,24 @@ export default function Holidays() {
   const openAdd = () => {
     setEditHoliday(null);
     setForm(emptyForm);
+    setEmpSearch("");
     setShowModal(true);
   };
 
   const openEdit = (h: IHoliday) => {
     setEditHoliday(h);
+    setEmpSearch("");
     setForm({
       title: h.title,
       description: h.description || "",
+      type: h.type || "holiday",
+      typeLabel: h.typeLabel || "General Holiday",
+      typeColor: h.typeColor || "#ef4444",
       startDate: toDateInput(h.startDate),
       endDate: toDateInput(h.endDate),
-      everyone: h.appliesTo === "all",
+      appliesTo: h.appliesTo === "branch" ? "branch" : h.appliesTo === "employee" ? "employee" : "all",
       branches: (h.branches || []).map((b) => (typeof b === "string" ? b : b._id)),
+      employees: (h.employees || []).map((e) => (typeof e === "string" ? e : e._id)),
       gender: h.gender,
     });
     setShowModal(true);
@@ -129,6 +158,13 @@ export default function Holidays() {
     setForm((f) => ({
       ...f,
       branches: f.branches.includes(id) ? f.branches.filter((v) => v !== id) : [...f.branches, id],
+    }));
+  };
+
+  const toggleEmployee = (id: string) => {
+    setForm((f) => ({
+      ...f,
+      employees: f.employees.includes(id) ? f.employees.filter((v) => v !== id) : [...f.employees, id],
     }));
   };
 
@@ -151,23 +187,26 @@ export default function Holidays() {
     }
     const endDate = form.endDate || form.startDate;
 
-    // scope derive: everyone -> all company, natra selected branch haru lai matra
-    let appliesTo: "all" | "branch" = "all";
-    if (!form.everyone) {
-      if (form.branches.length === 0) {
-        toast.error("Select at least one branch");
-        return;
-      }
-      appliesTo = "branch";
+    if (form.appliesTo === "branch" && form.branches.length === 0) {
+      toast.error("Select at least one branch");
+      return;
+    }
+    if (form.appliesTo === "employee" && form.employees.length === 0) {
+      toast.error("Select at least one employee");
+      return;
     }
 
     const payload = {
       title: form.title,
       description: form.description || undefined,
+      type: form.type || "holiday",
+      typeLabel: form.typeLabel || "General Holiday",
+      typeColor: form.typeColor || "#ef4444",
       startDate: form.startDate,
       endDate,
-      appliesTo,
-      branches: appliesTo === "branch" ? form.branches : [],
+      appliesTo: form.appliesTo,
+      branches: form.appliesTo === "branch" ? form.branches : [],
+      employees: form.appliesTo === "employee" ? form.employees : [],
       gender: form.gender,
     };
 
@@ -210,6 +249,9 @@ export default function Holidays() {
   const scopeLabel = (h: IHoliday) => {
     if (h.appliesTo === "branch") {
       return (h.branches || []).map((b) => (typeof b === "string" ? b : b.name)).join(", ") || "Specific branches";
+    }
+    if (h.appliesTo === "employee") {
+      return (h.employees || []).map((e) => (typeof e === "string" ? e : e.name)).join(", ") || "Specific employees";
     }
     return "All staff";
   };
@@ -254,11 +296,30 @@ export default function Holidays() {
                   <tr key={h._id} className="border-b border-slate-50 hover:bg-secondary/30 transition-colors">
                     <td className="px-6 py-4">
                       <div className="flex items-start gap-3">
-                        <div className="w-10 h-10 rounded-xl bg-secondary flex items-center justify-center shrink-0">
-                          <CalendarDays size={18} className="text-primary" />
+                        <div
+                          className="w-10 h-10 rounded-xl flex items-center justify-center shrink-0"
+                          style={{
+                            backgroundColor: h.typeColor ? `${h.typeColor}18` : undefined,
+                            color: h.typeColor || undefined,
+                          }}
+                        >
+                          <CalendarDays size={18} className={!h.typeColor ? "text-primary" : undefined} />
                         </div>
                         <div>
-                          <p className="text-sm font-medium text-slate-800">{h.title}</p>
+                          <div className="flex items-center gap-2 flex-wrap">
+                            <p className="text-sm font-medium text-slate-800">{h.title}</p>
+                            {h.typeLabel && h.type !== "holiday" && (
+                              <span
+                                className="inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[10px] font-semibold"
+                                style={{
+                                  backgroundColor: `${h.typeColor || "#ef4444"}18`,
+                                  color: h.typeColor || "#ef4444",
+                                }}
+                              >
+                                {h.typeLabel}
+                              </span>
+                            )}
+                          </div>
                           {h.description && <p className="text-xs text-slate-400 max-w-[260px] truncate">{h.description}</p>}
                         </div>
                       </div>
@@ -272,7 +333,13 @@ export default function Holidays() {
                         title={scopeLabel(h)}
                         className="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-medium bg-secondary text-primary max-w-[200px] sm:max-w-[260px]"
                       >
-                        {h.appliesTo === "all" ? <Globe2 size={11} className="shrink-0" /> : <Building2 size={11} className="shrink-0" />}
+                        {h.appliesTo === "all" ? (
+                          <Globe2 size={11} className="shrink-0" />
+                        ) : h.appliesTo === "employee" ? (
+                          <UserRound size={11} className="shrink-0" />
+                        ) : (
+                          <Building2 size={11} className="shrink-0" />
+                        )}
                         <span className="truncate">{scopeLabel(h)}</span>
                       </span>
                     </td>
@@ -320,8 +387,17 @@ export default function Holidays() {
             <form onSubmit={handleSubmit} noValidate className="p-6 space-y-4 max-h-[75vh] overflow-y-auto">
               <div>
                 <label htmlFor="holiday-title" className="block text-sm font-medium text-slate-700 mb-1">Title *</label>
-                <input id="holiday-title" type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Dashain Holiday, Women's Day" className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
+                <input id="holiday-title" type="text" value={form.title} onChange={(e) => setForm({ ...form, title: e.target.value })} placeholder="e.g. Dashain Holiday, Birthday Leave" className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary" required />
               </div>
+
+              <CalendarTypeSelect
+                category="holiday"
+                label="Holiday Type"
+                value={form.type}
+                onChange={(opt) =>
+                  setForm({ ...form, type: opt.slug, typeLabel: opt.name, typeColor: opt.color })
+                }
+              />
 
               <div className="grid grid-cols-2 gap-3">
                 <BSCalendarInput
@@ -348,21 +424,35 @@ export default function Holidays() {
                 />
               </div>
 
-              {/* who gets this holiday - simple checkbox */}
+              {/* who gets this holiday */}
               <div className="rounded-xl border border-border p-4 space-y-3">
-                <label className="flex items-center gap-2.5 cursor-pointer">
-                  <input
-                    type="checkbox"
-                    checked={form.everyone}
-                    onChange={(e) => setForm({ ...form, everyone: e.target.checked })}
-                    className="w-4 h-4 accent-primary"
-                  />
-                  <span className="text-sm font-medium text-slate-700">Everyone (whole company)</span>
-                </label>
+                <div>
+                  <p className="text-xs font-medium text-slate-500 mb-2">Applies To</p>
+                  <div className="grid grid-cols-3 gap-2">
+                    {([
+                      { value: "all", label: "Everyone" },
+                      { value: "branch", label: "Branches" },
+                      { value: "employee", label: "Employees" },
+                    ] as const).map((opt) => (
+                      <button
+                        key={opt.value}
+                        type="button"
+                        onClick={() => setForm({ ...form, appliesTo: opt.value })}
+                        className={`px-3 py-2 rounded-xl text-xs font-semibold border transition-colors ${
+                          form.appliesTo === opt.value
+                            ? "bg-primary text-white border-primary"
+                            : "bg-white text-slate-600 border-border hover:bg-secondary/30"
+                        }`}
+                      >
+                        {opt.label}
+                      </button>
+                    ))}
+                  </div>
+                </div>
 
-                {!form.everyone && (
+                {form.appliesTo === "branch" && (
                   <div>
-                    <p className="text-xs font-medium text-slate-500 mb-1.5">Branches</p>
+                    <p className="text-xs font-medium text-slate-500 mb-1.5">Select Branches</p>
                     {branches.length === 0 ? (
                       <p className="text-xs text-slate-400">No branches found</p>
                     ) : (
@@ -375,6 +465,43 @@ export default function Holidays() {
                         ))}
                       </div>
                     )}
+                  </div>
+                )}
+
+                {form.appliesTo === "employee" && (
+                  <div className="space-y-2">
+                    <div className="flex items-center justify-between">
+                      <p className="text-xs font-medium text-slate-500">
+                        Select Employees ({form.employees.length} selected)
+                      </p>
+                    </div>
+                    <input
+                      type="text"
+                      value={empSearch}
+                      onChange={(e) => setEmpSearch(e.target.value)}
+                      placeholder="Search employee name or ID..."
+                      className="w-full border border-border rounded-lg px-3 py-1.5 text-xs outline-none focus:border-primary"
+                    />
+                    <div className="max-h-36 overflow-y-auto space-y-1 border border-slate-100 rounded-xl p-2 bg-slate-50/60">
+                      {employees
+                        .filter((emp) => {
+                          const q = empSearch.trim().toLowerCase();
+                          if (!q) return true;
+                          return emp.name.toLowerCase().includes(q) || (emp.employeeId || "").toLowerCase().includes(q);
+                        })
+                        .map((emp) => (
+                          <label key={emp._id} className="flex items-center gap-2 px-2 py-1 rounded-lg hover:bg-white cursor-pointer">
+                            <input
+                              type="checkbox"
+                              checked={form.employees.includes(emp._id)}
+                              onChange={() => toggleEmployee(emp._id)}
+                              className="w-4 h-4 accent-primary"
+                            />
+                            <span className="text-xs text-slate-700 font-medium">{emp.name}</span>
+                            {emp.employeeId && <span className="text-[10px] text-slate-400">({emp.employeeId})</span>}
+                          </label>
+                        ))}
+                    </div>
                   </div>
                 )}
 

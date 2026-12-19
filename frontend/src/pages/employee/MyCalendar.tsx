@@ -39,6 +39,16 @@ interface ICalEvent {
   startTime?: string;
   endTime?: string;
   type?: string;
+  typeLabel?: string | null;
+  typeColor?: string | null;
+}
+
+interface ICustomCalType {
+  _id: string;
+  slug: string;
+  name: string;
+  color: string;
+  category: "event" | "holiday" | "both";
 }
 
 // Status colors - bold solid bg for legend, lighter for cells
@@ -171,6 +181,7 @@ export default function MyCalendar() {
   const detailModalRef = useModalAccessibility<HTMLDivElement>(() => setSelected(null), !!selected);
   const [events, setEvents] = useState<ICalEvent[]>([]);
   const [holidays, setHolidays] = useState<IHoliday[]>([]);
+  const [customTypes, setCustomTypes] = useState<ICustomCalType[]>([]);
   // viewer scope (gender/branch/department) - nalagne holiday lukauna
   const [viewer, setViewer] = useState<IHolidayViewer | null>(null);
   const [hasAttendance, setHasAttendance] = useState(!isSuperAdmin);
@@ -229,12 +240,14 @@ export default function MyCalendar() {
         setDays(allDays.filter((d) => d.date >= startStr && d.date <= endStr));
       }
 
-      const [eventRes, holidayRes, holidayViewer]: any[] = await Promise.all([
+      const [eventRes, holidayRes, typeRes, holidayViewer]: any[] = await Promise.all([
         axiosInstance.get("/events").catch(() => null),
         axiosInstance.get("/holidays").catch(() => null),
+        axiosInstance.get("/calendar-types").catch(() => null),
         fetchHolidayViewer(),
       ]);
       setViewer(holidayViewer as IHolidayViewer | null);
+      setCustomTypes((typeRes?.data || []) as ICustomCalType[]);
 
       setEvents(
         ((eventRes?.data || []) as ICalEvent[]).filter((e) => {
@@ -549,7 +562,19 @@ export default function MyCalendar() {
             const isTodayCell = isToday(gd.adDateKey);
 
             const firstEvent = dayEvents.length > 0 ? dayEvents[0] : null;
-            const evStyle = firstEvent ? (EVENT_TYPE_STYLE[firstEvent.type || "other"] || EVENT_TYPE_STYLE.other) : null;
+            const customEventType = firstEvent
+              ? customTypes.find((t) => t.slug === firstEvent.type)
+              : undefined;
+            const builtInEvStyle = firstEvent ? EVENT_TYPE_STYLE[firstEvent.type || ""] : undefined;
+            const evCustomColor = firstEvent?.typeColor || customEventType?.color || null;
+            const evCustomLabel = firstEvent?.typeLabel || customEventType?.name || builtInEvStyle?.label || firstEvent?.type || "Event";
+
+            const firstHoliday = dayHolidays.length > 0 ? dayHolidays[0] : null;
+            const customHolType = firstHoliday?.type
+              ? customTypes.find((t) => t.slug === firstHoliday.type)
+              : undefined;
+            const holCustomColor = firstHoliday?.typeColor || customHolType?.color || null;
+            const holCustomLabel = firstHoliday?.typeLabel || customHolType?.name || "Holiday";
 
             // company banauda aghi ko din - koi attendance/data hudaina
             const dateKey = toLocalDateInput(gd.adDate);
@@ -559,7 +584,9 @@ export default function MyCalendar() {
             let cellBg = "bg-white border-slate-200";
             let dateText = "text-slate-900";
             let subText = "text-slate-500";
-            let badge: { text: string; cls: string } | null = null;
+            let badge: { text: string; cls: string; style?: React.CSSProperties } | null = null;
+            let cellStyle: React.CSSProperties | undefined;
+            let textStyle: React.CSSProperties | undefined;
 
             if (isTodayCell) {
               cellBg = "bg-primary border-primary";
@@ -568,16 +595,35 @@ export default function MyCalendar() {
               badge = { text: "Today", cls: "bg-white/25 text-white" };
             } else if (beforeCompany) {
               badge = { text: "No data", cls: "bg-slate-200 text-slate-500" };
-            } else if (evStyle) {
-              cellBg = `${evStyle.cell}`;
-              dateText = evStyle.text;
-              subText = evStyle.text;
-              badge = { text: evStyle.label, cls: `${evStyle.solid} text-white` };
+            } else if (firstEvent) {
+              if (evCustomColor && !builtInEvStyle) {
+                cellBg = "";
+                dateText = "";
+                subText = "";
+                cellStyle = { backgroundColor: `${evCustomColor}14`, borderColor: `${evCustomColor}66` };
+                textStyle = { color: evCustomColor };
+                badge = { text: evCustomLabel, cls: "text-white", style: { backgroundColor: evCustomColor } };
+              } else {
+                const evStyle = builtInEvStyle || EVENT_TYPE_STYLE.other;
+                cellBg = `${evStyle.cell}`;
+                dateText = evStyle.text;
+                subText = evStyle.text;
+                badge = { text: evStyle.label, cls: `${evStyle.solid} text-white` };
+              }
             } else if (hasHoliday) {
-              cellBg = "bg-red-50 border-red-300";
-              dateText = "text-red-600";
-              subText = "text-red-500";
-              badge = { text: "Holiday", cls: "bg-red-500 text-white" };
+              if (holCustomColor && firstHoliday?.type && firstHoliday.type !== "holiday") {
+                cellBg = "";
+                dateText = "";
+                subText = "";
+                cellStyle = { backgroundColor: `${holCustomColor}14`, borderColor: `${holCustomColor}66` };
+                textStyle = { color: holCustomColor };
+                badge = { text: holCustomLabel, cls: "text-white", style: { backgroundColor: holCustomColor } };
+              } else {
+                cellBg = "bg-red-50 border-red-300";
+                dateText = "text-red-600";
+                subText = "text-red-500";
+                badge = { text: "Holiday", cls: "bg-red-500 text-white" };
+              }
             } else if (hasAttendance && status !== "none") {
               cellBg = attendStyle.cell;
               dateText = attendStyle.text;
@@ -597,25 +643,26 @@ export default function MyCalendar() {
                   setAnchorDate(gd.adDate);
                   setSelected(dayData || { date: gd.adDateKey, status: "none", checkIn: null, checkOut: null, workingMinutes: 0, holidayTitle: null });
                 }}
+                style={cellStyle}
                 className={`relative rounded-xl border p-1.5 min-h-[82px] flex flex-col items-center justify-center transition-all active:scale-[0.97] hover:shadow-md cursor-pointer ${cellBg} ${isTodayCell ? "ring-2 ring-primary/30 shadow-md" : ""}`}
               >
                 {/* converted date - top right */}
-                <span className={`absolute top-1 right-1.5 text-[10px] leading-none font-bold ${subText}`}>
+                <span style={textStyle} className={`absolute top-1 right-1.5 text-[10px] leading-none font-bold ${subText}`}>
                   {oppositeDate}
                 </span>
 
                 {/* event / status badge - top left */}
                 {badge && (
-                  <span className={`absolute top-1 left-1 max-w-[70%] truncate text-center text-[8px] font-bold uppercase tracking-tight leading-none px-1 py-0.5 rounded ${badge.cls}`}>
+                  <span style={badge.style} className={`absolute top-1 left-1 max-w-[70%] truncate text-center text-[8px] font-bold uppercase tracking-tight leading-none px-1 py-0.5 rounded ${badge.cls}`}>
                     {badge.text}
                   </span>
                 )}
 
                 {/* day number */}
-                <span className={`text-xl font-extrabold leading-none ${dateText}`}>{primaryDate}</span>
+                <span style={textStyle} className={`text-xl font-extrabold leading-none ${dateText}`}>{primaryDate}</span>
 
                 {/* weekday */}
-                <span className={`text-[10px] font-bold mt-1 ${subText}`}>{weekdayLabel}</span>
+                <span style={textStyle} className={`text-[10px] font-bold mt-1 ${subText}`}>{weekdayLabel}</span>
               </button>
             );
           })}
@@ -634,8 +681,16 @@ export default function MyCalendar() {
           </>
         )}
         <div>
-          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Events</p>
-          <LegendList styles={EVENT_TYPE_STYLE} />
+          <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400 mb-2">Events & Custom Types</p>
+          <div className="flex flex-wrap gap-2">
+            <LegendList styles={EVENT_TYPE_STYLE} />
+            {customTypes.map((ct) => (
+              <div key={ct._id} className="flex items-center gap-2 px-3 py-1.5 rounded-lg border border-slate-100 bg-slate-50">
+                <span className="w-3 h-3 rounded shrink-0" style={{ backgroundColor: ct.color }} />
+                <span className="text-xs font-semibold text-slate-700">{ct.name}</span>
+              </div>
+            ))}
+          </div>
         </div>
         {weeklyHolidays.length > 0 && (
           <div className="flex items-center flex-wrap gap-1.5">

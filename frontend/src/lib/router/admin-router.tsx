@@ -15,6 +15,8 @@ import Reports from "../../pages/admin/Reports";
 import Corrections from "../../pages/admin/Corrections";
 import AuditLogs from "../../pages/admin/AuditLogs";
 import Notifications from "../../pages/employee/Notifications";
+import Salaries from "../../pages/admin/Salaries";
+import MySalary from "../../pages/employee/MySalary";
 import AdminLayout from "../../layouts/AdminLayout";
 import ProtectedRoute from "../../components/auth/ProtectedRoute";
 
@@ -35,6 +37,8 @@ export const AdminRouter = [
           { path: "corrections", element: <ProtectedRoute permission="corrections"><Corrections /></ProtectedRoute> },
           { path: "holidays", element: <ProtectedRoute permission="holidays"><Holidays /></ProtectedRoute> },
           { path: "events", element: <ProtectedRoute permission="events"><Events /></ProtectedRoute> },
+          { path: "salaries", element: <ProtectedRoute permission="salaries"><Salaries /></ProtectedRoute> },
+          { path: "my-salary", Component: MySalary },
           { path: "designations", element: <ProtectedRoute permission="designations"><Designations /></ProtectedRoute> },
           { path: "branches", element: <ProtectedRoute permission="branches"><Branches /></ProtectedRoute> },
           { path: "settings", element: <ProtectedRoute permission="settings"><Settings /></ProtectedRoute> },

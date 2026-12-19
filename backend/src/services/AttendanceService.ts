@@ -209,6 +209,10 @@ class AttendanceService {
                 const empDeptId = String(employee?.department ?? "");
                 return (h.departments || []).some((d: any) => String(d._id ?? d) === empDeptId);
             }
+            if (h.appliesTo === "employee") {
+                const empId = String(employee?._id ?? "");
+                return (h.employees || []).some((e: any) => String(e._id ?? e) === empId);
+            }
             return true;
         });
 
@@ -218,7 +222,7 @@ class AttendanceService {
         }
     }
 
-    // holiday scope filter - gender/branch/department anusar (calendar + check-in block duitai)
+    // holiday scope filter - gender/branch/department/employee anusar (calendar + check-in block duitai)
     static filterApplicableHolidays(holidays: any[], employeeFull: any) {
         return (holidays || []).filter((h: any) => {
             if (h.gender && h.gender !== "both") {
@@ -232,6 +236,10 @@ class AttendanceService {
             if (h.appliesTo === "department") {
                 const empDeptId = String((employeeFull?.department as any)?._id ?? employeeFull?.department ?? "");
                 return (h.departments || []).some((d: any) => String(d._id ?? d) === empDeptId);
+            }
+            if (h.appliesTo === "employee") {
+                const empId = String(employeeFull?._id ?? "");
+                return (h.employees || []).some((e: any) => String(e._id ?? e) === empId);
             }
             return true;
         });
@@ -256,6 +264,10 @@ class AttendanceService {
             if (h.appliesTo === "department") {
                 const departmentId = String(employee?.department ?? "");
                 return (h.departments || []).some((d: any) => String(d._id ?? d) === departmentId);
+            }
+            if (h.appliesTo === "employee") {
+                const empId = String(employee?._id ?? employeeId ?? "");
+                return (h.employees || []).some((e: any) => String(e._id ?? e) === empId);
             }
             return true;
         }) || null;
@@ -401,6 +413,62 @@ class AttendanceService {
         NotificationService.notifyAdminsCheckOut(employee._id.toString(), employee.name, checkOutTime, workingMinutes);
 
         return record;
+    }
+
+    // printed branch QR + GPS geofence scan (10 min cooldown prevents accidental double-scan check-out)
+    static async qrScanAttendance(userId: string | undefined, payload: any) {
+        const { qrToken, latitude, longitude, accuracy } = payload;
+
+        const { employee } = await this.getEmployeeByUserId(userId);
+
+        const scannedBranch: any = await BranchModel.findOne({
+            qrToken: String(qrToken || "").trim(),
+            status: "active",
+        }).lean();
+
+        if (!scannedBranch) {
+            throw { code: 422, message: "Invalid or expired branch QR code" };
+        }
+
+        if (!employee.branch || String(employee.branch) !== String(scannedBranch._id)) {
+            throw {
+                code: 422,
+                message: `This QR code belongs to ${scannedBranch.name}, which is not your assigned branch.`,
+            };
+        }
+
+        const { start, end } = await this.getTodayRange();
+        const existing = await AttendanceModel.findOne({
+            employee: employee._id,
+            date: { $gte: start, $lte: end },
+        }).lean();
+
+        if (!existing || !existing.checkIn?.time) {
+            const record = await this.checkIn({ userId, latitude, longitude, accuracy });
+            return { action: "check_in" as const, branchName: scannedBranch.name, record };
+        }
+
+        if (existing.checkOut?.time) {
+            throw { code: 409, message: "You have already completed both check-in and check-out for today." };
+        }
+
+        const COOLDOWN_MS = 10 * 60 * 1000;
+        const elapsedMs = Date.now() - new Date(existing.checkIn.time).getTime();
+        if (elapsedMs < COOLDOWN_MS) {
+            const remainingMin = Math.max(1, Math.ceil((COOLDOWN_MS - elapsedMs) / 60000));
+            const checkInFormatted = new Date(existing.checkIn.time).toLocaleTimeString("en-US", {
+                hour: "numeric",
+                minute: "2-digit",
+                timeZone: COMPANY_TIMEZONE,
+            });
+            throw {
+                code: 429,
+                message: `You already checked in at ${checkInFormatted}. Please wait ${remainingMin} more minute(s) before scanning to check out.`,
+            };
+        }
+
+        const record = await this.checkOut(userId, { latitude, longitude, accuracy });
+        return { action: "check_out" as const, branchName: scannedBranch.name, record };
     }
 
     // aaja ko attendance status (check-in gare ki nai, checkout bhayo ki nai)
