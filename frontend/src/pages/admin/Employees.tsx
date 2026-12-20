@@ -57,6 +57,7 @@ interface IEmployeeData {
   department?: { _id: string; name: string; code: string } | null;
   designation?: { _id: string; name: string } | null;
   branch?: { _id: string; name: string; code: string } | null;
+  shift?: { _id: string; name: string; startTime: string; endTime: string } | null;
   manager?: { _id: string; name: string } | null;
   gender?: "male" | "female" | "other" | null;
 }
@@ -659,6 +660,7 @@ function CreateEmployeeModal({
       branch: lockedBranch?._id || "",
       joiningDate: "",
       gender: "",
+      shift: "",
       manager: "",
       role: "employee",
     };
@@ -682,6 +684,7 @@ function CreateEmployeeModal({
   const [departments, setDepartments] = useState<{ _id: string; name: string }[]>([]);
   const [designations, setDesignations] = useState<{ _id: string; name: string }[]>([]);
   const [branches, setBranches] = useState<{ _id: string; name: string }[]>([]);
+  const [shifts, setShifts] = useState<{ _id: string; name: string; startTime: string; endTime: string }[]>([]);
   const [employees, setEmployees] = useState<{ _id: string; name: string }[]>([]);
   // photo - select garda instant preview, create pachhi upload huncha
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -725,6 +728,7 @@ function CreateEmployeeModal({
       branch: lockedBranch?._id || (branches.length === 1 ? branches[0]._id : ""),
       joiningDate: "",
       gender: "",
+      shift: "",
       manager: "",
       role: "employee",
     });
@@ -747,12 +751,14 @@ function CreateEmployeeModal({
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [branchRes, empRes] = await Promise.all([
+        const [branchRes, empRes, shiftRes] = await Promise.all([
           axiosInstance.get("/branches"),
           axiosInstance.get("/employees", { params: { managersOnly: true } }),
+          axiosInstance.get("/shifts"),
         ]);
         const branchList = (branchRes.data || []) as { _id: string; name: string }[];
         setBranches(branchList);
+        setShifts((shiftRes.data || []) as { _id: string; name: string; startTime: string; endTime: string }[]);
         setEmployees((empRes.data || []).map((e: { _id: string; name: string }) => ({ _id: e._id, name: e.name })));
 
         const initialBranch = lockedBranch?._id || form.branch || (branchList.length === 1 ? branchList[0]._id : "");
@@ -1032,6 +1038,14 @@ function CreateEmployeeModal({
               />
             </div>
           </div>
+          {/* Work Shift select */}
+          <div>
+            <label htmlFor="create-emp-shift" className="block text-sm font-medium text-slate-700 mb-1">Work Shift (Optional)</label>
+            <select id="create-emp-shift" value={form.shift} onChange={(e) => setForm({ ...form, shift: e.target.value })} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary bg-white">
+              <option value="">Default Company Working Hours</option>
+              {shifts.map((s) => <option key={s._id} value={s._id}>{s.name} ({s.startTime} - {s.endTime})</option>)}
+            </select>
+          </div>
           {/* Manager select - employee ko lagi */}
           <div>
             <label htmlFor="create-emp-manager" className="block text-sm font-medium text-slate-700 mb-1">Reporting Manager (Optional)</label>
@@ -1073,12 +1087,14 @@ function EditEmployeeModal({ employee, onClose, onUpdated, lockedBranch, manager
     branch: lockedBranch?._id || employee.branch?._id || "",
     status: employee.status || "active",
     gender: employee.gender || "",
+    shift: employee.shift?._id || "",
     manager: employee.manager?._id || "",
   });
   const [loading, setLoading] = useState(false);
   const [departments, setDepartments] = useState<{ _id: string; name: string }[]>([]);
   const [designations, setDesignations] = useState<{ _id: string; name: string }[]>([]);
   const [branches, setBranches] = useState<{ _id: string; name: string }[]>([]);
+  const [shifts, setShifts] = useState<{ _id: string; name: string; startTime: string; endTime: string }[]>([]);
   const [employees, setEmployees] = useState<{ _id: string; name: string }[]>([]);
   // photo - select garda instant preview, save pachhi upload/delete huncha
   const [imageFile, setImageFile] = useState<File | null>(null);
@@ -1090,15 +1106,17 @@ function EditEmployeeModal({ employee, onClose, onUpdated, lockedBranch, manager
       try {
         const branchId = employee.branch?._id || "";
         const deptId = employee.department?._id || "";
-        const [deptRes, desigRes, branchRes, empRes] = await Promise.all([
+        const [deptRes, desigRes, branchRes, empRes, shiftRes] = await Promise.all([
           axiosInstance.get("/departments", { params: branchId ? { branch: branchId } : {} }),
           axiosInstance.get("/designations", { params: deptId ? { department: deptId, branch: branchId || undefined } : {} }),
           axiosInstance.get("/branches"),
           axiosInstance.get("/employees", { params: { managersOnly: true } }),
+          axiosInstance.get("/shifts"),
         ]);
         setDepartments(deptRes.data || []);
         setDesignations(desigRes.data || []);
         setBranches(branchRes.data || []);
+        setShifts(shiftRes.data || []);
         setEmployees((empRes.data || []).map((e: { _id: string; name: string }) => ({ _id: e._id, name: e.name })));
       } catch { /* silently fail */ }
     };
@@ -1315,14 +1333,21 @@ function EditEmployeeModal({ employee, onClose, onUpdated, lockedBranch, manager
           <div className="grid grid-cols-2 gap-4">
             <GenderSelect value={form.gender} onChange={(v) => setForm({ ...form, gender: v })} required />
             <div>
-              <label htmlFor="edit-emp-manager" className="block text-sm font-medium text-slate-700 mb-1">Reporting Manager</label>
-              <select id="edit-emp-manager" value={form.manager} onChange={(e) => setForm({ ...form, manager: e.target.value })} disabled={managerMode} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary bg-white disabled:bg-slate-50 disabled:text-slate-400">
-                <option value="">No Manager (Reports directly to Admin / HR)</option>
-                {employees.filter((emp) => emp._id !== employee._id).map((emp) => (
-                  <option key={emp._id} value={emp._id}>{emp.name}</option>
-                ))}
+              <label htmlFor="edit-emp-shift" className="block text-sm font-medium text-slate-700 mb-1">Work Shift</label>
+              <select id="edit-emp-shift" value={form.shift} onChange={(e) => setForm({ ...form, shift: e.target.value })} disabled={managerMode} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary bg-white disabled:bg-slate-50 disabled:text-slate-400">
+                <option value="">Default Company Working Hours</option>
+                {shifts.map((s) => <option key={s._id} value={s._id}>{s.name} ({s.startTime} - {s.endTime})</option>)}
               </select>
             </div>
+          </div>
+          <div>
+            <label htmlFor="edit-emp-manager" className="block text-sm font-medium text-slate-700 mb-1">Reporting Manager</label>
+            <select id="edit-emp-manager" value={form.manager} onChange={(e) => setForm({ ...form, manager: e.target.value })} disabled={managerMode} className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary bg-white disabled:bg-slate-50 disabled:text-slate-400">
+              <option value="">No Manager (Reports directly to Admin / HR)</option>
+              {employees.filter((emp) => emp._id !== employee._id).map((emp) => (
+                <option key={emp._id} value={emp._id}>{emp.name}</option>
+              ))}
+            </select>
           </div>
           <div className="flex gap-3 pt-4">
             <button type="button" onClick={onClose} className="flex-1 px-5 py-2.5 rounded-xl border border-border text-sm text-slate-600 hover:bg-secondary/30">Cancel</button>

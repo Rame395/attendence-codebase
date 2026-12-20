@@ -72,6 +72,11 @@ export const CreateUserDTO = z.object({
     z.string().optional().nullable(),
   ),
 
+  shift: z.preprocess(
+    emptyToUndef,
+    z.string().optional().nullable(),
+  ),
+
   departmentName: z
     .string()
     .optional()
@@ -142,6 +147,11 @@ export const UpdateUserDTO = z.object({
     .nullable(),
 
   joiningDate: z.preprocess(
+    emptyToUndef,
+    z.string().optional().nullable(),
+  ),
+
+  shift: z.preprocess(
     emptyToUndef,
     z.string().optional().nullable(),
   ),

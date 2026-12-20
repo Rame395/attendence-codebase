@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { CalendarCheck, Clock, MapPin, User, Plus, Pencil, Building2, AlertTriangle } from "lucide-react";
+import { CalendarCheck, Clock, MapPin, User, Plus, Pencil, Building2, AlertTriangle, Check, X } from "lucide-react";
 import { toast } from "sonner";
 import axiosInstance from "../../config/ApiClient";
 import { formatDate, formatTime as fmtTime, parseLocalDate, toLocalDateInput } from "../../lib/nepali-date";
@@ -23,6 +23,9 @@ interface IAttendance {
   date: string;
   checkIn?: { time: string; distance?: number; accuracy?: number } | null;
   checkOut?: { time: string; distance?: number; accuracy?: number } | null;
+  sessions?: { checkIn: { time: string }; checkOut?: { time: string }; durationMinutes?: number }[];
+  earlyLeaveReason?: string;
+  earlyLeaveStatus?: "none" | "pending" | "approved" | "rejected";
   status: string;
   workingMinutes?: number;
 }
@@ -266,26 +269,27 @@ export default function Attendance() {
     setForm((f) => ({ ...f, employee: "" }));
   };
 
-  useEffect(() => {
-    const fetchAttendance = async () => {
-      try {
-        setLoading(true);
-        const params: Record<string, string> = {};
-        if (dateFilter) params.date = dateFilter;
-        if (employeeFilter) params.employeeId = employeeFilter;
-        if (departmentFilter) params.departmentId = departmentFilter;
-        if (branchFilter) params.branchId = branchFilter;
-        if (designationFilter) params.designationId = designationFilter;
-        if (statusFilter) params.status = statusFilter;
+  const fetchAttendance = async () => {
+    try {
+      setLoading(true);
+      const params: Record<string, string> = {};
+      if (dateFilter) params.date = dateFilter;
+      if (employeeFilter) params.employeeId = employeeFilter;
+      if (departmentFilter) params.departmentId = departmentFilter;
+      if (branchFilter) params.branchId = branchFilter;
+      if (designationFilter) params.designationId = designationFilter;
+      if (statusFilter) params.status = statusFilter;
 
-        const response = await axiosInstance.get("/attendance", { params });
-        setRecords(response.data || []);
-      } catch (error: any) {
-        toast.error(error?.response?.data?.message || "Failed to fetch attendance");
-      } finally {
-        setLoading(false);
-      }
-    };
+      const response = await axiosInstance.get("/attendance", { params });
+      setRecords(response.data || []);
+    } catch (error: any) {
+      toast.error(error?.response?.data?.message || "Failed to fetch attendance");
+    } finally {
+      setLoading(false);
+    }
+  };
+
+  useEffect(() => {
     fetchAttendance();
   }, [dateFilter, employeeFilter, departmentFilter, branchFilter, designationFilter, statusFilter]);
 
@@ -624,17 +628,70 @@ export default function Attendance() {
                         <Clock size={14} className="text-primary" />
                         {formatTime(rec.checkIn?.time)}
                       </div>
+                      {rec.sessions && rec.sessions.length > 1 && (
+                        <p className="text-[10px] text-primary font-medium mt-0.5">
+                          {rec.sessions.length} sessions ({rec.workingMinutes ?? 0}m)
+                        </p>
+                      )}
                     </td>
                     <td className="px-6 py-4">
                       <div className="flex items-center gap-2 text-sm text-slate-700">
                         <Clock size={14} className="text-red-500" />
                         {formatTime(rec.checkOut?.time)}
                       </div>
+                      {rec.sessions && rec.sessions.length > 1 && (
+                        <div className="mt-1 space-y-0.5">
+                          {rec.sessions.map((s, idx) => (
+                            <p key={idx} className="text-[10px] text-slate-400 tabular-nums">
+                              #{idx + 1}: {formatTime(s.checkIn?.time)}–{s.checkOut?.time ? formatTime(s.checkOut.time) : "Active"}
+                            </p>
+                          ))}
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4">
                       <span className={`inline-flex px-3 py-1 rounded-full text-xs font-medium capitalize ${getStatusBadge(rec.status)}`}>
                         {rec.status.replace("_", " ")}
                       </span>
+                      {rec.earlyLeaveReason && (
+                        <p className="text-[11px] text-slate-500 mt-1 max-w-[200px] truncate" title={rec.earlyLeaveReason}>
+                          Reason: {rec.earlyLeaveReason}
+                        </p>
+                      )}
+                      {rec.earlyLeaveStatus === "pending" && canManageAttendance && (
+                        <div className="mt-1.5 flex items-center gap-1.5">
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await axiosInstance.post(`/attendance/${rec._id}/early-leave-review`, { decision: "approved" });
+                                toast.success("Early leave approved (Half Day)");
+                                fetchAttendance();
+                              } catch {
+                                toast.error("Failed to approve early leave");
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold hover:bg-emerald-100"
+                          >
+                            <Check size={11} /> Half Day
+                          </button>
+                          <button
+                            type="button"
+                            onClick={async () => {
+                              try {
+                                await axiosInstance.post(`/attendance/${rec._id}/early-leave-review`, { decision: "rejected" });
+                                toast.success("Early leave rejected (Absent)");
+                                fetchAttendance();
+                              } catch {
+                                toast.error("Failed to reject early leave");
+                              }
+                            }}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 text-[10px] font-semibold hover:bg-red-100"
+                          >
+                            <X size={11} /> Reject
+                          </button>
+                        </div>
+                      )}
                     </td>
                     <td className="px-6 py-4">
                       {rec.checkIn?.distance != null ? (

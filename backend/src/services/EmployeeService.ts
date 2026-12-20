@@ -94,6 +94,7 @@ class EmployeeService {
       .populate("designation", "name")
       .populate("branch", "name code")
       .populate("manager", "name employeeId")
+      .populate("shift", "name startTime endTime lateGracePeriodMinutes minimumWorkingMinutes halfDayMinimumMinutes")
       .sort({ createdAt: -1 })
       .lean();
 
@@ -126,7 +127,8 @@ class EmployeeService {
       .populate("department", "name code")
       .populate("designation", "name")
       .populate("branch", "name code")
-      .populate("manager", "name employeeId");
+      .populate("manager", "name employeeId")
+      .populate("shift", "name startTime endTime lateGracePeriodMinutes minimumWorkingMinutes halfDayMinimumMinutes");
   }
 
   static async createEmployee(data: any) {

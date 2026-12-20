@@ -51,6 +51,14 @@ router.put(
     controller.update,
 );
 
+router.post(
+    "/:id/early-leave-review",
+    checkLogin(),
+    allowRoles("super_admin", "hr_admin", "manager"),
+    requirePermissions("attendance"),
+    controller.reviewEarlyLeave,
+);
+
 router.get("/my", checkLogin(), controller.myAttendance);
 router.get("/today", checkLogin(), controller.todayStatus);
 router.get("/calendar", checkLogin(), requirePermissions("calendar"), controller.myCalendar);

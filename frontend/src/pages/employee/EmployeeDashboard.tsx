@@ -24,15 +24,32 @@ import Avatar from "../../components/common/Avatar";
 import LocationConfirmDialog from "../../components/common/LocationConfirmDialog";
 import QrScannerModal from "../../components/common/QrScannerModal";
 
+interface ISessionEntry {
+  checkIn: { time: string; distance?: number; accuracy?: number };
+  checkOut?: { time: string; distance?: number; accuracy?: number };
+  durationMinutes?: number;
+}
+
 interface ITodayStatus {
   checkedIn: boolean;
   checkedOut: boolean;
+  hasOpenSession?: boolean;
+  sessions?: ISessionEntry[];
+  shiftConfig?: {
+    shiftName: string;
+    startTime: string;
+    endTime: string;
+    minimumWorkingMinutes: number;
+    halfDayMinimumMinutes: number;
+  };
   today: {
     _id: string;
     checkIn?: { time: string; distance: number; accuracy: number };
     checkOut?: { time: string; distance: number; accuracy: number };
     status: string;
     workingMinutes: number;
+    earlyLeaveStatus?: string;
+    earlyLeaveReason?: string;
     branch?: { name: string; latitude: number; longitude: number; geofenceRadius: number };
   } | null;
 }
@@ -138,7 +155,7 @@ export default function EmployeeDashboard() {
   }, []);
 
   // GPS lincha ra backend lai pathaucha - backend le nai geofence verify garxa
-  const handleConfirm = async (location: { latitude: number; longitude: number; accuracy: number }) => {
+  const handleConfirm = async (location: { latitude: number; longitude: number; accuracy: number; reason?: string }) => {
     try {
       setSubmitting(true);
       setConfirmOpen(false);
@@ -147,10 +164,16 @@ export default function EmployeeDashboard() {
         toast.success("Check-in successful! Location verified.");
       } else {
         const res = (await axiosInstance.post("/attendance/check-out", location)) as unknown as {
-          data?: { status?: string };
+          data?: { status?: string; earlyLeaveStatus?: string };
         };
         if (res?.data?.status === "absent") {
-          toast.error("Checked out, but minimum working minutes not completed - marked absent.");
+          toast.info(
+            res?.data?.earlyLeaveStatus === "pending"
+              ? "Checked out early. Reason submitted for Admin/Manager approval."
+              : "Checked out before half-day minimum hours — marked absent unless approved.",
+          );
+        } else if (res?.data?.status === "half_day") {
+          toast.success("Checked out — marked Half Day.");
         } else {
           toast.success("Check-out successful!");
         }
@@ -270,7 +293,7 @@ export default function EmployeeDashboard() {
                 </div>
               </>
             )
-          ) : !status.checkedOut ? (
+          ) : (status.hasOpenSession ?? !status.checkedOut) ? (
             <>
               {/* timeline - checkin -> checkout */}
               <div className="flex items-center gap-3">
@@ -318,17 +341,17 @@ export default function EmployeeDashboard() {
             </>
           ) : (
             <>
-              {/* day complete summary */}
+              {/* day complete / break summary */}
               <p className="text-sm text-secondary flex items-center gap-1.5">
-                <CheckCircle2 size={14} /> Day complete — see you tomorrow!
+                <CheckCircle2 size={14} /> Session completed — you can check in again after a break
               </p>
               <div className="grid grid-cols-3 gap-3 mt-4">
                 <div className="rounded-2xl bg-white/10 border border-white/10 p-3 backdrop-blur">
-                  <p className="text-[10px] uppercase tracking-wider text-white/60">In</p>
+                  <p className="text-[10px] uppercase tracking-wider text-white/60">First In</p>
                   <p className="text-lg font-bold mt-0.5 tabular-nums">{formatTime(status.today?.checkIn?.time)}</p>
                 </div>
                 <div className="rounded-2xl bg-white/10 border border-white/10 p-3 backdrop-blur">
-                  <p className="text-[10px] uppercase tracking-wider text-white/60">Out</p>
+                  <p className="text-[10px] uppercase tracking-wider text-white/60">Last Out</p>
                   <p className="text-lg font-bold mt-0.5 tabular-nums">{formatTime(status.today?.checkOut?.time)}</p>
                 </div>
                 <div className="rounded-2xl bg-white/10 border border-white/10 p-3 backdrop-blur">
@@ -336,6 +359,37 @@ export default function EmployeeDashboard() {
                   <p className="text-lg font-bold mt-0.5 text-secondary">{formatWorkingMinutes(status.today?.workingMinutes ?? 0)}</p>
                 </div>
               </div>
+              {status.sessions && status.sessions.length > 0 && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {status.sessions.map((s, idx) => (
+                    <span key={idx} className="px-2.5 py-1 rounded-lg bg-white/10 text-[11px] text-white/80 tabular-nums">
+                      #{idx + 1}: {formatTime(s.checkIn.time)} – {s.checkOut?.time ? formatTime(s.checkOut.time) : "Active"}
+                    </span>
+                  ))}
+                </div>
+              )}
+              {!todayHoliday && (
+                <div className="mt-4 flex gap-3">
+                  <button
+                    onClick={() => openConfirm("checkin")}
+                    disabled={submitting || qrSubmitting}
+                    className="group flex-1 py-3.5 rounded-2xl bg-secondary text-primary hover:bg-secondary-hover active:scale-[0.98] transition-all font-bold text-sm tracking-wide disabled:opacity-60 flex items-center justify-center gap-2 shadow-lg shadow-black/10"
+                  >
+                    <LogIn size={17} />
+                    {submitting ? "Submitting..." : "CHECK IN AGAIN"}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => setScannerOpen(true)}
+                    disabled={submitting || qrSubmitting}
+                    aria-label="Scan branch QR to check in again"
+                    className="shrink-0 px-4 py-3.5 rounded-2xl bg-white/15 hover:bg-white/25 text-white border border-white/20 active:scale-[0.98] transition-all font-semibold text-sm disabled:opacity-60 flex items-center justify-center gap-2"
+                  >
+                    <QrCode size={17} />
+                    <span>{qrSubmitting ? "Scanning..." : "Scan QR"}</span>
+                  </button>
+                </div>
+              )}
             </>
           )}
         </div>
@@ -404,6 +458,22 @@ export default function EmployeeDashboard() {
         onClose={() => setConfirmOpen(false)}
         onConfirm={handleConfirm}
         label={confirmAction === "checkin" ? "Check In" : "Check Out"}
+        isEarlyCheckout={
+          confirmAction === "checkout" &&
+          status.shiftConfig != null &&
+          (() => {
+            const sessions = status.sessions || [];
+            const closedMins = sessions.reduce((sum, s) => sum + (s.checkOut?.time ? (s.durationMinutes || 0) : 0), 0);
+            const openSess = sessions.find((s) => s.checkIn?.time && !s.checkOut?.time) || (status.today?.checkIn?.time ? { checkIn: status.today.checkIn } : null);
+            const openMins = openSess ? Math.max(0, Math.round((Date.now() - new Date(openSess.checkIn.time).getTime()) / 60000)) : 0;
+            return closedMins + openMins < status.shiftConfig.halfDayMinimumMinutes;
+          })()
+        }
+        earlyCheckoutWarning={
+          status.shiftConfig
+            ? `Half-day requires at least ${status.shiftConfig.halfDayMinimumMinutes} mins (${status.shiftConfig.shiftName}). Checking out now will mark Absent unless Admin/Manager approves your reason.`
+            : undefined
+        }
       />
 
       <QrScannerModal

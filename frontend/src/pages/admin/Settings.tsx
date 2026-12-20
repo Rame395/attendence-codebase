@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useDispatch } from "react-redux";
-import { Save, Building2, Clock, CalendarDays, Palette } from "lucide-react";
+import { Save, Building2, Clock, CalendarDays, Palette, Plus, Pencil, Trash2, X } from "lucide-react";
 import { toast } from "sonner";
 import axiosInstance from "../../config/ApiClient";
 import { fetchCompanySettings } from "../../lib/reducers/companySetting-reducer";
@@ -31,6 +31,26 @@ const BRAND_PRESETS = [
   { name: "Slate", value: "#334155" },
 ];
 
+interface IShift {
+  _id: string;
+  name: string;
+  startTime: string;
+  endTime: string;
+  lateGracePeriodMinutes: number;
+  minimumWorkingMinutes: number;
+  halfDayMinimumMinutes: number;
+  isActive: boolean;
+}
+
+function calcShiftMinutes(startTime: string, endTime: string): number {
+  const [sh, sm] = startTime.split(":").map(Number);
+  const [eh, em] = endTime.split(":").map(Number);
+  if ([sh, sm, eh, em].some((n) => Number.isNaN(n))) return 480;
+  const s = sh * 60 + sm;
+  const e = eh * 60 + em;
+  return e > s ? e - s : 24 * 60 - s + e;
+}
+
 const DAYS = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"];
 
 // company settings page
@@ -50,6 +70,96 @@ export default function Settings() {
   const [saving, setSaving] = useState(false);
   // server bata aayeko original values - change detect garna
   const [initialSettings, setInitialSettings] = useState<ICompanySettings | null>(null);
+
+  // Work Shifts state
+  const [shifts, setShifts] = useState<IShift[]>([]);
+  const [shiftModalOpen, setShiftModalOpen] = useState(false);
+  const [editingShift, setEditingShift] = useState<IShift | null>(null);
+  const [savingShift, setSavingShift] = useState(false);
+  const [shiftForm, setShiftForm] = useState({
+    name: "",
+    startTime: "07:00",
+    endTime: "12:00",
+    lateGracePeriodMinutes: 15,
+    minimumWorkingMinutes: 255,
+    halfDayMinimumMinutes: 150,
+  });
+
+  const fetchShifts = async () => {
+    try {
+      const res = (await axiosInstance.get("/shifts")) as unknown as { data: IShift[] };
+      setShifts(Array.isArray(res.data) ? res.data : []);
+    } catch {
+      // ignore
+    }
+  };
+
+  useEffect(() => {
+    fetchShifts();
+  }, []);
+
+  const openAddShift = () => {
+    setEditingShift(null);
+    const dur = calcShiftMinutes("07:00", "12:00");
+    setShiftForm({
+      name: "",
+      startTime: "07:00",
+      endTime: "12:00",
+      lateGracePeriodMinutes: 15,
+      minimumWorkingMinutes: Math.max(60, Math.round(dur * 0.85)),
+      halfDayMinimumMinutes: Math.max(30, Math.round(dur * 0.5)),
+    });
+    setShiftModalOpen(true);
+  };
+
+  const openEditShift = (shift: IShift) => {
+    setEditingShift(shift);
+    setShiftForm({
+      name: shift.name,
+      startTime: shift.startTime,
+      endTime: shift.endTime,
+      lateGracePeriodMinutes: shift.lateGracePeriodMinutes ?? 15,
+      minimumWorkingMinutes: shift.minimumWorkingMinutes,
+      halfDayMinimumMinutes: shift.halfDayMinimumMinutes,
+    });
+    setShiftModalOpen(true);
+  };
+
+  const handleSaveShift = async () => {
+    if (!shiftForm.name.trim()) {
+      toast.error("Shift name is required");
+      return;
+    }
+    try {
+      setSavingShift(true);
+      if (editingShift) {
+        await axiosInstance.put(`/shifts/${editingShift._id}`, shiftForm);
+        toast.success("Shift updated");
+      } else {
+        await axiosInstance.post("/shifts", shiftForm);
+        toast.success("Shift created");
+      }
+      setShiftModalOpen(false);
+      fetchShifts();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to save shift");
+    } finally {
+      setSavingShift(false);
+    }
+  };
+
+  const handleDeleteShift = async (shift: IShift) => {
+    if (!window.confirm(`Delete shift "${shift.name}"? Employees assigned to it will fall back to default company hours.`)) {
+      return;
+    }
+    try {
+      await axiosInstance.delete(`/shifts/${shift._id}`);
+      toast.success("Shift deleted");
+      fetchShifts();
+    } catch (err: any) {
+      toast.error(err?.response?.data?.message || "Failed to delete shift");
+    }
+  };
 
   // settings fetch garxa
   useEffect(() => {
@@ -377,6 +487,206 @@ export default function Settings() {
           })}
         </div>
       </div>
+
+      {/* Work Shifts */}
+      <div className="bg-white rounded-2xl border border-border shadow-sm">
+        <div className="p-6 border-b border-slate-100 flex items-center justify-between gap-4">
+          <div className="flex items-center gap-3">
+            <div className="w-10 h-10 rounded-xl bg-secondary flex items-center justify-center">
+              <Clock size={18} className="text-primary" />
+            </div>
+            <div>
+              <h3 className="font-bold text-slate-800">Work Shifts</h3>
+              <p className="text-xs text-slate-400">Create multiple shifts (e.g. Morning, Afternoon, Evening) and assign them to employees</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            onClick={openAddShift}
+            className="flex items-center gap-1.5 px-4 py-2 bg-primary text-white rounded-xl text-xs font-semibold hover:opacity-95 transition-opacity shrink-0"
+          >
+            <Plus size={15} />
+            Add Shift
+          </button>
+        </div>
+
+        <div className="p-6">
+          {shifts.length === 0 ? (
+            <p className="text-sm text-slate-400 text-center py-4">
+              No custom shifts configured yet. Employees without an assigned shift use the default company working hours above.
+            </p>
+          ) : (
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-4">
+              {shifts.map((s) => (
+                <div key={s._id} className="p-4 rounded-xl border border-slate-200 bg-slate-50/50 flex flex-col justify-between gap-3">
+                  <div>
+                    <div className="flex items-start justify-between gap-2">
+                      <h4 className="font-semibold text-slate-800 text-sm">{s.name}</h4>
+                      <div className="flex items-center gap-1 shrink-0">
+                        <button
+                          type="button"
+                          onClick={() => openEditShift(s)}
+                          aria-label={`Edit ${s.name}`}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-primary hover:bg-white transition-colors"
+                        >
+                          <Pencil size={14} />
+                        </button>
+                        <button
+                          type="button"
+                          onClick={() => handleDeleteShift(s)}
+                          aria-label={`Delete ${s.name}`}
+                          className="p-1.5 rounded-lg text-slate-500 hover:text-red-600 hover:bg-white transition-colors"
+                        >
+                          <Trash2 size={14} />
+                        </button>
+                      </div>
+                    </div>
+                    <p className="text-xs font-medium text-primary mt-1">
+                      {s.startTime} — {s.endTime}
+                    </p>
+                  </div>
+                  <div className="text-[11px] text-slate-500 space-y-0.5 border-t border-slate-200/70 pt-2">
+                    <p>Grace: {s.lateGracePeriodMinutes} mins</p>
+                    <p>Full day min: {s.minimumWorkingMinutes} mins · Half day min: {s.halfDayMinimumMinutes} mins</p>
+                  </div>
+                </div>
+              ))}
+            </div>
+          )}
+        </div>
+      </div>
+
+      {/* Add/Edit Shift Modal */}
+      {shiftModalOpen && (
+        <div className="fixed inset-0 z-50 bg-slate-900/50 backdrop-blur-xs flex items-center justify-center p-4">
+          <div className="bg-white rounded-2xl border border-border shadow-2xl w-full max-w-md overflow-hidden">
+            <div className="px-6 py-4 border-b border-slate-100 flex items-center justify-between">
+              <h3 className="font-bold text-slate-800">{editingShift ? "Edit Shift" : "Add Shift"}</h3>
+              <button
+                type="button"
+                onClick={() => setShiftModalOpen(false)}
+                aria-label="Close shift modal"
+                className="p-1.5 rounded-lg text-slate-400 hover:text-slate-600 hover:bg-slate-100"
+              >
+                <X size={18} />
+              </button>
+            </div>
+            <div className="p-6 space-y-4">
+              <div>
+                <label className="block text-xs font-semibold text-slate-700 mb-1">Shift Name *</label>
+                <input
+                  type="text"
+                  value={shiftForm.name}
+                  onChange={(e) => setShiftForm({ ...shiftForm, name: e.target.value })}
+                  placeholder="e.g. Morning Shift"
+                  className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                />
+              </div>
+              <div className="grid grid-cols-2 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Start Time *</label>
+                  <input
+                    type="time"
+                    value={shiftForm.startTime}
+                    onChange={(e) => {
+                      const nextStart = e.target.value;
+                      const dur = calcShiftMinutes(nextStart, shiftForm.endTime);
+                      setShiftForm({
+                        ...shiftForm,
+                        startTime: nextStart,
+                        ...(!editingShift
+                          ? {
+                              minimumWorkingMinutes: Math.max(60, Math.round(dur * 0.85)),
+                              halfDayMinimumMinutes: Math.max(30, Math.round(dur * 0.5)),
+                            }
+                          : {}),
+                      });
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">End Time *</label>
+                  <input
+                    type="time"
+                    value={shiftForm.endTime}
+                    onChange={(e) => {
+                      const nextEnd = e.target.value;
+                      const dur = calcShiftMinutes(shiftForm.startTime, nextEnd);
+                      setShiftForm({
+                        ...shiftForm,
+                        endTime: nextEnd,
+                        ...(!editingShift
+                          ? {
+                              minimumWorkingMinutes: Math.max(60, Math.round(dur * 0.85)),
+                              halfDayMinimumMinutes: Math.max(30, Math.round(dur * 0.5)),
+                            }
+                          : {}),
+                      });
+                    }}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  />
+                </div>
+              </div>
+              <div className="grid grid-cols-3 gap-3">
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Grace (mins)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    max={120}
+                    value={shiftForm.lateGracePeriodMinutes}
+                    onChange={(e) => setShiftForm({ ...shiftForm, lateGracePeriodMinutes: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Full Day (mins)</label>
+                  <input
+                    type="number"
+                    min={30}
+                    max={960}
+                    value={shiftForm.minimumWorkingMinutes}
+                    onChange={(e) => setShiftForm({ ...shiftForm, minimumWorkingMinutes: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-slate-700 mb-1">Half Day (mins)</label>
+                  <input
+                    type="number"
+                    min={15}
+                    max={720}
+                    value={shiftForm.halfDayMinimumMinutes}
+                    onChange={(e) => setShiftForm({ ...shiftForm, halfDayMinimumMinutes: Number(e.target.value) })}
+                    className="w-full px-3 py-2 rounded-xl border border-slate-200 text-sm focus:outline-none focus:ring-2 focus:ring-primary/20 focus:border-primary"
+                  />
+                </div>
+              </div>
+              <p className="text-[11px] text-slate-400">
+                Checkout below Half Day minutes is marked Absent unless an early-leave reason is approved by Admin/Manager.
+              </p>
+            </div>
+            <div className="px-6 py-4 bg-slate-50 border-t border-slate-100 flex justify-end gap-2">
+              <button
+                type="button"
+                onClick={() => setShiftModalOpen(false)}
+                className="px-4 py-2 rounded-xl text-xs font-semibold text-slate-600 hover:bg-slate-200/70"
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                disabled={savingShift}
+                onClick={handleSaveShift}
+                className="px-4 py-2 rounded-xl text-xs font-semibold bg-primary text-white hover:opacity-95 disabled:opacity-50"
+              >
+                {savingShift ? "Saving..." : editingShift ? "Update Shift" : "Create Shift"}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Floating save - bottom right, only toggles when there are changes */}
       {(hasChanges || saving) && (

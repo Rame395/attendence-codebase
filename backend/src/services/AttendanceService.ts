@@ -4,6 +4,7 @@ import EmployeeModel from "../model/EmployeeModel.js";
 import UserModel from "../model/UserModel.js";
 import BranchModel from "../model/BranchModel.js";
 import CompanySettingModel from "../model/CompanySettingModel.js";
+import ShiftModel from "../model/ShiftModel.js";
 import HolidayModel from "../model/HolidayModel.js";
 import LeaveRequestModel from "../model/LeaveRequestModel.js";
 import { distanceInMeters } from "../utils/geofence.js";
@@ -123,12 +124,48 @@ class AttendanceService {
         return (Number.isFinite(hour) ? hour : 0) * 60 + (Number.isFinite(minute) ? minute : 0);
     }
 
-    // company settings + late check (overnight shift handle, timezone-safe)
-    static async evaluateCheckInStatus(checkInTime: Date) {
+    static async resolveShiftConfig(employee?: any) {
         const settings = await CompanySettingModel.findOne().lean();
-        const startTime = settings?.workingStartTime || "10:00";
-        const endTime = settings?.workingEndTime || "18:00";
-        const graceMinutes = settings?.lateGracePeriodMinutes ?? 15;
+        let shiftDoc: any = null;
+        const shiftId = employee?.shift?._id || employee?.shift;
+        if (shiftId && mongoose.isObjectIdOrHexString(String(shiftId))) {
+            shiftDoc = await ShiftModel.findById(shiftId).lean();
+        }
+
+        const startTime = shiftDoc?.startTime || settings?.workingStartTime || "10:00";
+        const endTime = shiftDoc?.endTime || settings?.workingEndTime || "18:00";
+        const graceMinutes = shiftDoc?.lateGracePeriodMinutes ?? settings?.lateGracePeriodMinutes ?? 15;
+
+        const startMin = this.parseTimeToMinutes(startTime);
+        const endMin = this.parseTimeToMinutes(endTime);
+        const shiftDuration = endMin > startMin ? endMin - startMin : 24 * 60 - startMin + endMin;
+
+        const minimumWorkingMinutes =
+            shiftDoc?.minimumWorkingMinutes ??
+            settings?.minimumWorkingMinutes ??
+            Math.max(60, Math.round(shiftDuration * 0.85));
+
+        const halfDayMinimumMinutes =
+            shiftDoc?.halfDayMinimumMinutes ??
+            Math.max(30, Math.round(shiftDuration * 0.5));
+
+        return {
+            shiftId: shiftDoc?._id ?? null,
+            shiftName: shiftDoc?.name || "Default Shift",
+            startTime,
+            endTime,
+            graceMinutes,
+            minimumWorkingMinutes,
+            halfDayMinimumMinutes,
+        };
+    }
+
+    // company settings / assigned shift + late check (overnight shift handle, timezone-safe)
+    static async evaluateCheckInStatus(checkInTime: Date, employee?: any) {
+        const cfg = await this.resolveShiftConfig(employee);
+        const startTime = cfg.startTime;
+        const endTime = cfg.endTime;
+        const graceMinutes = cfg.graceMinutes;
 
         const startMinutes = this.parseTimeToMinutes(startTime);
         const overnight = this.parseTimeToMinutes(endTime) <= startMinutes;
@@ -145,10 +182,10 @@ class AttendanceService {
     }
 
     // office end time pachhi check-in block garna (overnight shift handle)
-    static async validateCheckInWindow(checkInTime: Date) {
-        const settings = await CompanySettingModel.findOne().lean();
-        const startTime = settings?.workingStartTime || "10:00";
-        const endTime = settings?.workingEndTime || "18:00";
+    static async validateCheckInWindow(checkInTime: Date, employee?: any) {
+        const cfg = await this.resolveShiftConfig(employee);
+        const startTime = cfg.startTime;
+        const endTime = cfg.endTime;
 
         const startMinutes = this.parseTimeToMinutes(startTime);
         const endMinutes = this.parseTimeToMinutes(endTime);
@@ -166,7 +203,7 @@ class AttendanceService {
         if (checkInTime.getTime() > officeEnd.getTime()) {
             throw {
                 code: 422,
-                message: `Office time is over (office closes at ${endTime}). Check-in is not allowed now. If you were present, request an attendance correction so HR can mark you present.`,
+                message: `Shift time is over (${cfg.shiftName} ends at ${endTime}). Check-in is not allowed now. If you were present, request an attendance correction so HR can mark you present.`,
             };
         }
     }
@@ -304,7 +341,7 @@ class AttendanceService {
         // office end time pachhi check-in block (geofence bhanda pahile check)
         const checkInTime = new Date(); // server time nai use garxa
         await this.assertOfficeOpen(checkInTime, employee);
-        await this.validateCheckInWindow(checkInTime);
+        await this.validateCheckInWindow(checkInTime, employee);
 
         // geofence validation - backend le nai decide garxa
         const geo = await this.validateGeofence(employee, employee.branch, latitude, longitude, accuracy);
@@ -314,11 +351,52 @@ class AttendanceService {
             date: { $gte: start, $lte: end },
         });
 
-        if (existing && existing.checkIn?.time) {
-            throw { code: 409, message: "You already checked in today" };
+        const existingSessions: any[] = existing && Array.isArray((existing as any).sessions)
+            ? [...(existing as any).sessions]
+            : [];
+
+        // Legacy support: migrate single checkIn/checkOut into sessions[0] if sessions array was empty
+        if (existing && existing.checkIn?.time && existingSessions.length === 0) {
+            const legacyDuration = existing.checkOut?.time
+                ? Math.max(0, Math.round((new Date(existing.checkOut.time).getTime() - new Date(existing.checkIn.time).getTime()) / 60000))
+                : 0;
+            existingSessions.push({
+                checkIn: existing.checkIn,
+                checkOut: existing.checkOut?.time ? existing.checkOut : undefined,
+                durationMinutes: legacyDuration,
+            });
         }
 
-        const status = await this.evaluateCheckInStatus(checkInTime);
+        const hasOpenSession = existingSessions.some((s: any) => s?.checkIn?.time && !s?.checkOut?.time);
+        if (hasOpenSession) {
+            throw { code: 409, message: "You are already checked in. Please check out before checking in again." };
+        }
+
+        const geoPoint = {
+            time: checkInTime,
+            latitude: geo.lat,
+            longitude: geo.lng,
+            accuracy: geo.gpsAccuracy,
+            distance: Math.round(geo.distance * 10) / 10,
+        };
+
+        const shiftCfg = await this.resolveShiftConfig(employee);
+
+        if (existing && existing.checkIn?.time) {
+            // Subsequent session check-in (e.g., returning from break)
+            existingSessions.push({
+                checkIn: geoPoint,
+                durationMinutes: 0,
+            });
+            (existing as any).sessions = existingSessions;
+            if (!(existing as any).shift && shiftCfg.shiftId) {
+                (existing as any).shift = shiftCfg.shiftId;
+            }
+            await existing.save();
+            return existing;
+        }
+
+        const status = await this.evaluateCheckInStatus(checkInTime, employee);
 
         const record = await AttendanceModel.findOneAndUpdate(
             {
@@ -328,14 +406,10 @@ class AttendanceService {
             {
                 employee: employee._id,
                 branch: geo.branch._id,
+                shift: shiftCfg.shiftId || null,
                 date: new Date(start),
-                checkIn: {
-                    time: checkInTime,
-                    latitude: geo.lat,
-                    longitude: geo.lng,
-                    accuracy: geo.gpsAccuracy,
-                    distance: Math.round(geo.distance * 10) / 10,
-                },
+                checkIn: geoPoint,
+                sessions: [{ checkIn: geoPoint, durationMinutes: 0 }],
                 status,
                 workingMinutes: 0,
             },
@@ -356,7 +430,7 @@ class AttendanceService {
     }
 
     static async checkOut(userId: string | undefined, payload: any) {
-        const { latitude, longitude, accuracy } = payload;
+        const { latitude, longitude, accuracy, reason } = payload;
 
         const { employee } = await this.getEmployeeByUserId(userId);
 
@@ -374,37 +448,93 @@ class AttendanceService {
             throw { code: 404, message: "No check-in record found for today" };
         }
 
-        if (record.checkOut?.time) {
-            throw { code: 409, message: "You already checked out today" };
+        const sessions: any[] = Array.isArray((record as any).sessions) ? [...(record as any).sessions] : [];
+        if (sessions.length === 0 && record.checkIn?.time) {
+            sessions.push({
+                checkIn: record.checkIn,
+                checkOut: record.checkOut?.time ? record.checkOut : undefined,
+                durationMinutes: record.checkOut?.time
+                    ? Math.max(0, Math.round((new Date(record.checkOut.time).getTime() - new Date(record.checkIn.time).getTime()) / 60000))
+                    : 0,
+            });
+        }
+
+        const openIndex = sessions.findIndex((s: any) => s?.checkIn?.time && !s?.checkOut?.time);
+        if (openIndex === -1) {
+            throw { code: 409, message: "No active check-in session found. Check in again first." };
         }
 
         // checkout pani check-in jastai strict geofence - check-in branch kai office vitra huna parcha
         const geo = await this.validateGeofence(employee, record.branch, latitude, longitude, accuracy);
 
         const checkOutTime = new Date(); // server time
-        const checkInTime = new Date(record.checkIn.time);
-        const workingMinutes = Math.max(0, Math.round((checkOutTime.getTime() - checkInTime.getTime()) / 60000));
+        const sessionInTime = new Date(sessions[openIndex].checkIn.time);
+        const sessionMinutes = Math.max(0, Math.round((checkOutTime.getTime() - sessionInTime.getTime()) / 60000));
 
-        // minimum working minutes pura nagare absent (half day chaina -
-        // present huna lai minimum hours compulsory)
-        const settings = await CompanySettingModel.findOne().lean();
-        const minMinutes = settings?.minimumWorkingMinutes ?? 240;
-        let status = record.status;
-        if (workingMinutes < minMinutes) {
-            status = "absent";
-        }
-
-        record.checkOut = {
+        const geoOutPoint = {
             time: checkOutTime,
             latitude: geo.lat,
             longitude: geo.lng,
             accuracy: geo.gpsAccuracy,
             distance: Math.round(geo.distance * 10) / 10,
         };
+
+        sessions[openIndex] = {
+            ...sessions[openIndex],
+            checkOut: geoOutPoint,
+            durationMinutes: sessionMinutes,
+        };
+
+        const workingMinutes = sessions.reduce((sum: number, s: any) => sum + (Number(s.durationMinutes) || 0), 0);
+
+        const shiftCfg = await this.resolveShiftConfig(employee);
+        const firstCheckInTime = new Date(record.checkIn.time);
+
+        let status: any;
+        if (workingMinutes >= shiftCfg.minimumWorkingMinutes) {
+            status = await this.evaluateCheckInStatus(firstCheckInTime, employee);
+            (record as any).earlyLeaveStatus = "none";
+        } else if (workingMinutes >= shiftCfg.halfDayMinimumMinutes) {
+            status = "half_day";
+            (record as any).earlyLeaveStatus = "none";
+        } else {
+            status = "absent";
+            const cleanReason = typeof reason === "string" ? reason.trim() : "";
+            if (cleanReason) {
+                (record as any).earlyLeaveReason = cleanReason;
+                (record as any).earlyLeaveStatus = "pending";
+            }
+        }
+
+        record.checkOut = geoOutPoint;
+        (record as any).sessions = sessions;
         record.workingMinutes = workingMinutes;
-        record.status = status as any;
+        record.status = status;
 
         await record.save();
+
+        if ((record as any).earlyLeaveStatus === "pending" && (record as any).earlyLeaveReason) {
+            try {
+                const admins = await UserModel.find({
+                    role: { $in: ["super_admin", "hr_admin", "manager"] },
+                    isActive: true,
+                }).select("_id").lean();
+
+                const empName = employee.name || "Employee";
+                await Promise.all(
+                    admins.map((u: any) =>
+                        NotificationService.createNotification(
+                            u._id.toString(),
+                            "Early Check-Out Reason Submitted",
+                            `${empName} checked out early (${workingMinutes} mins worked) with reason: "${(record as any).earlyLeaveReason}". Review in Attendance.`,
+                            "attendance_correction",
+                        ),
+                    ),
+                );
+            } catch {
+                // notification failure shouldn't block checkout
+            }
+        }
 
         // check-out notification
         await NotificationService.notifyCheckOut(employee._id.toString(), workingMinutes);
@@ -443,20 +573,37 @@ class AttendanceService {
             date: { $gte: start, $lte: end },
         }).lean();
 
-        if (!existing || !existing.checkIn?.time) {
+        const sessions: any[] = existing && Array.isArray((existing as any).sessions) ? (existing as any).sessions : [];
+        const openSession = sessions.find((s: any) => s?.checkIn?.time && !s?.checkOut?.time)
+            || (existing?.checkIn?.time && !existing?.checkOut?.time && sessions.length === 0
+                ? { checkIn: existing.checkIn }
+                : null);
+
+        if (!openSession) {
+            // Check 2-minute cooldown after last check-out to prevent accidental double-scan
+            const lastOutTime = sessions.length > 0
+                ? sessions[sessions.length - 1]?.checkOut?.time
+                : existing?.checkOut?.time;
+            if (lastOutTime) {
+                const CHECKIN_COOLDOWN_MS = 2 * 60 * 1000;
+                const elapsedSinceOut = Date.now() - new Date(lastOutTime).getTime();
+                if (elapsedSinceOut < CHECKIN_COOLDOWN_MS) {
+                    const remMin = Math.max(1, Math.ceil((CHECKIN_COOLDOWN_MS - elapsedSinceOut) / 60000));
+                    throw {
+                        code: 429,
+                        message: `You just checked out. Please wait ${remMin} minute(s) before scanning to check in again.`,
+                    };
+                }
+            }
             const record = await this.checkIn({ userId, latitude, longitude, accuracy });
             return { action: "check_in" as const, branchName: scannedBranch.name, record };
         }
 
-        if (existing.checkOut?.time) {
-            throw { code: 409, message: "You have already completed both check-in and check-out for today." };
-        }
-
-        const COOLDOWN_MS = 10 * 60 * 1000;
-        const elapsedMs = Date.now() - new Date(existing.checkIn.time).getTime();
+        const COOLDOWN_MS = 1 * 60 * 1000;
+        const elapsedMs = Date.now() - new Date(openSession.checkIn.time).getTime();
         if (elapsedMs < COOLDOWN_MS) {
             const remainingMin = Math.max(1, Math.ceil((COOLDOWN_MS - elapsedMs) / 60000));
-            const checkInFormatted = new Date(existing.checkIn.time).toLocaleTimeString("en-US", {
+            const checkInFormatted = new Date(openSession.checkIn.time).toLocaleTimeString("en-US", {
                 hour: "numeric",
                 minute: "2-digit",
                 timeZone: COMPANY_TIMEZONE,
@@ -477,16 +624,68 @@ class AttendanceService {
 
         const { start, end } = await this.getTodayRange();
 
-        const record = await AttendanceModel
-            .findOne({ employee: employee._id, date: { $gte: start, $lte: end } })
-            .populate("branch", "name latitude longitude geofenceRadius")
-            .lean();
+        const [record, shiftConfig] = await Promise.all([
+            AttendanceModel
+                .findOne({ employee: employee._id, date: { $gte: start, $lte: end } })
+                .populate("branch", "name latitude longitude geofenceRadius")
+                .lean(),
+            this.resolveShiftConfig(employee),
+        ]);
+
+        const sessions: any[] = record && Array.isArray((record as any).sessions) && (record as any).sessions.length > 0
+            ? (record as any).sessions
+            : record?.checkIn?.time
+                ? [{
+                    checkIn: record.checkIn,
+                    checkOut: record.checkOut?.time ? record.checkOut : undefined,
+                    durationMinutes: record.workingMinutes || 0,
+                }]
+                : [];
+
+        const hasOpenSession = sessions.some((s: any) => s?.checkIn?.time && !s?.checkOut?.time);
 
         return {
             today: record ?? null,
             checkedIn: !!(record?.checkIn?.time),
-            checkedOut: !!(record?.checkOut?.time),
+            checkedOut: !!(record?.checkOut?.time) && !hasOpenSession,
+            hasOpenSession,
+            sessions,
+            shiftConfig,
         };
+    }
+
+    static async reviewEarlyLeave(attendanceId: string, decision: "approved" | "rejected", reviewerId: string) {
+        const record = await AttendanceModel.findById(attendanceId);
+        if (!record) {
+            throw { code: 404, message: "Attendance record not found" };
+        }
+
+        (record as any).earlyLeaveStatus = decision;
+        (record as any).earlyLeaveReviewedBy = reviewerId;
+        if (decision === "approved") {
+            record.status = "half_day";
+        } else if (decision === "rejected") {
+            record.status = "absent";
+        }
+        await record.save();
+
+        try {
+            const empUserId = await NotificationService.getUserIdFromEmployee(record.employee.toString());
+            if (empUserId) {
+                await NotificationService.createNotification(
+                    empUserId,
+                    decision === "approved" ? "Early Leave Approved" : "Early Leave Rejected",
+                    decision === "approved"
+                        ? "Your early check-out reason was approved and your attendance was updated to Half Day."
+                        : "Your early check-out reason was rejected and your attendance remains Absent.",
+                    "attendance_correction",
+                );
+            }
+        } catch {
+            // ignore notification failure
+        }
+
+        return record;
     }
 
     static async getMyAttendance(userId: string | undefined) {

@@ -13,6 +13,15 @@ import QrScannerModal from "./QrScannerModal";
 interface ITodayStatus {
   checkedIn: boolean;
   checkedOut: boolean;
+  hasOpenSession?: boolean;
+  sessions?: { checkIn: { time: string }; checkOut?: { time: string }; durationMinutes?: number }[];
+  shiftConfig?: {
+    shiftName: string;
+    startTime: string;
+    endTime: string;
+    minimumWorkingMinutes: number;
+    halfDayMinimumMinutes: number;
+  };
   today: {
     _id: string;
     checkIn?: { time: string; distance?: number };
@@ -62,7 +71,7 @@ export default function MyCheckInCard() {
     };
   }, [fetchStatus]);
 
-  const handleConfirm = async (location: { latitude: number; longitude: number; accuracy: number }) => {
+  const handleConfirm = async (location: { latitude: number; longitude: number; accuracy: number; reason?: string }) => {
     try {
       setSubmitting(true);
       setConfirmOpen(false);
@@ -71,10 +80,16 @@ export default function MyCheckInCard() {
         toast.success("Check-in successful! Location verified.");
       } else {
         const res = (await axiosInstance.post("/attendance/check-out", location)) as unknown as {
-          data?: { status?: string };
+          data?: { status?: string; earlyLeaveStatus?: string };
         };
         if (res?.data?.status === "absent") {
-          toast.error("Checked out, but minimum working minutes not completed - marked absent.");
+          toast.info(
+            res?.data?.earlyLeaveStatus === "pending"
+              ? "Checked out early. Reason submitted for Admin/Manager approval."
+              : "Checked out before half-day minimum hours — marked absent unless approved.",
+          );
+        } else if (res?.data?.status === "half_day") {
+          toast.success("Checked out — marked Half Day.");
         } else {
           toast.success("Check-out successful!");
         }
@@ -114,7 +129,8 @@ export default function MyCheckInCard() {
     );
   }
 
-  const done = status.checkedIn && status.checkedOut;
+  const hasOpenSession = status.hasOpenSession ?? (status.checkedIn && !status.checkedOut);
+  const done = status.checkedIn && !hasOpenSession;
 
   return (
     <>
@@ -152,15 +168,15 @@ export default function MyCheckInCard() {
               </p>
             )}
           </div>
-          {!done && !(todayHoliday && !status.checkedIn) ? (
+          {!(todayHoliday && !status.checkedIn) ? (
             <div className="flex items-center gap-2.5 shrink-0">
               <button
-                onClick={() => openConfirm(status.checkedIn ? "checkout" : "checkin")}
+                onClick={() => openConfirm(hasOpenSession ? "checkout" : "checkin")}
                 disabled={submitting || qrSubmitting}
                 className="shrink-0 inline-flex items-center justify-center gap-2 px-6 py-3 rounded-xl bg-white text-primary text-sm font-bold shadow hover:scale-[1.02] transition-all disabled:opacity-60 disabled:pointer-events-none"
               >
-                {status.checkedIn ? <LogOut size={16} /> : <LogIn size={16} />}
-                {submitting ? "Submitting..." : status.checkedIn ? "Check Out" : "Check In"}
+                {hasOpenSession ? <LogOut size={16} /> : <LogIn size={16} />}
+                {submitting ? "Submitting..." : hasOpenSession ? "Check Out" : done ? "Check In Again" : "Check In"}
               </button>
               {canUseQr && (
                 <button
@@ -184,6 +200,22 @@ export default function MyCheckInCard() {
         onClose={() => setConfirmOpen(false)}
         onConfirm={handleConfirm}
         label={confirmAction === "checkin" ? "Check In" : "Check Out"}
+        isEarlyCheckout={
+          confirmAction === "checkout" &&
+          status.shiftConfig != null &&
+          (() => {
+            const sessions = status.sessions || [];
+            const closedMins = sessions.reduce((sum, s) => sum + (s.checkOut?.time ? (s.durationMinutes || 0) : 0), 0);
+            const openSess = sessions.find((s) => s.checkIn?.time && !s.checkOut?.time) || (status.today?.checkIn?.time ? { checkIn: status.today.checkIn } : null);
+            const openMins = openSess ? Math.max(0, Math.round((Date.now() - new Date(openSess.checkIn.time).getTime()) / 60000)) : 0;
+            return closedMins + openMins < status.shiftConfig.halfDayMinimumMinutes;
+          })()
+        }
+        earlyCheckoutWarning={
+          status.shiftConfig
+            ? `Half-day requires at least ${status.shiftConfig.halfDayMinimumMinutes} mins (${status.shiftConfig.shiftName}). Checking out now will mark Absent unless Admin/Manager approves your reason.`
+            : undefined
+        }
       />
 
       {canUseQr && (

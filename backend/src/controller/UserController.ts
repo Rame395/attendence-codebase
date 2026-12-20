@@ -122,7 +122,7 @@ class UserController {
             .populate({
               path: "employee",
               select:
-                "name email phone employeeId profileImage department designation branch manager status gender joiningDate",
+                "name email phone employeeId profileImage department designation branch manager status gender joiningDate shift",
               populate: [
                 {
                   path: "department",
@@ -247,6 +247,7 @@ class UserController {
         branch,
         manager,
         joiningDate,
+        shift,
         departmentName,
         branchName,
       } = req.body;
@@ -275,6 +276,7 @@ class UserController {
               branch,
               manager,
               joiningDate,
+              shift,
               departmentName,
               branchName,
               companyId: targetCompany,
@@ -324,7 +326,7 @@ class UserController {
         throw { code: 403, message: "Cannot update super admin" };
       }
 
-      const { email, role, status, name, phone, gender, department, designation, branch, manager, joiningDate } = req.body;
+      const { email, role, status, name, phone, gender, department, designation, branch, manager, joiningDate, shift } = req.body;
 
       const employeeId = (oldUser as any).employee || null;
       // linked employee record - scope check + employee profile update ko lagi
@@ -364,6 +366,7 @@ class UserController {
       if (phone !== undefined) employeeData.phone = phone;
       if (gender !== undefined) employeeData.gender = gender || null;
       if (joiningDate !== undefined) employeeData.joiningDate = joiningDate ? new Date(joiningDate) : null;
+      if (shift !== undefined) employeeData.shift = shift || null;
       if (department !== undefined) employeeData.department = department || null;
       if (designation !== undefined) employeeData.designation = designation || null;
       if (branch !== undefined) employeeData.branch = branch || null;

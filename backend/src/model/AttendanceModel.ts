@@ -36,6 +36,53 @@ const AttendanceSchema = new mongoose.Schema(
       distance: Number,
     },
 
+    sessions: [
+      {
+        checkIn: {
+          time: { type: Date, required: true },
+          latitude: Number,
+          longitude: Number,
+          accuracy: Number,
+          distance: Number,
+        },
+        checkOut: {
+          time: Date,
+          latitude: Number,
+          longitude: Number,
+          accuracy: Number,
+          distance: Number,
+        },
+        durationMinutes: {
+          type: Number,
+          default: 0,
+        },
+      },
+    ],
+
+    shift: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Shift",
+      default: null,
+    },
+
+    earlyLeaveReason: {
+      type: String,
+      trim: true,
+      default: "",
+    },
+
+    earlyLeaveStatus: {
+      type: String,
+      enum: ["none", "pending", "approved", "rejected"],
+      default: "none",
+    },
+
+    earlyLeaveReviewedBy: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "User",
+      default: null,
+    },
+
     status: {
       type: String,
       enum: [

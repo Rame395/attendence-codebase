@@ -58,6 +58,38 @@ class AttendanceController {
         }
     };
 
+    reviewEarlyLeave = async (req: Request, res: Response, next: NextFunction) => {
+        try {
+            const id = String(req.params.id);
+            const decision = req.body?.decision === "approved" ? "approved" : "rejected";
+            const reviewerId = req.loggedInUser?._id?.toString() || "";
+            const result = await AttendanceService.reviewEarlyLeave(id, decision, reviewerId);
+
+            await AuditLogService.logAction(
+                req.loggedInUser?._id?.toString(),
+                `Early Leave ${decision === "approved" ? "Approved" : "Rejected"}`,
+                "attendance",
+                {
+                    targetId: result._id.toString(),
+                    employee: result.employee?.toString(),
+                    newData: {
+                        earlyLeaveStatus: decision,
+                        status: result.status,
+                    },
+                    ipAddress: req.ip,
+                },
+            );
+
+            res.json({
+                data: result,
+                message: `Early leave ${decision}`,
+                meta: null,
+            });
+        } catch (error) {
+            next(error);
+        }
+    };
+
     // aaja ko status - employee dashboard ko lagi
     todayStatus = async (req: Request, res: Response, next: NextFunction) => {
         try {

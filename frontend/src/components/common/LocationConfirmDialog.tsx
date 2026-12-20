@@ -5,21 +5,25 @@ import { useGps } from "../../lib/hooks/useGps";
 interface ILocationConfirmDialogProps {
   open: boolean;
   onClose: () => void;
-  onConfirm: (location: { latitude: number; longitude: number; accuracy: number }) => void;
+  onConfirm: (location: { latitude: number; longitude: number; accuracy: number; reason?: string }) => void;
   label: string;
+  isEarlyCheckout?: boolean;
+  earlyCheckoutWarning?: string;
 }
 
 // check-in / check-out confirmation dialog - har choti fresh GPS lincha
-export default function LocationConfirmDialog({ open, onClose, onConfirm, label }: ILocationConfirmDialogProps) {
+export default function LocationConfirmDialog({ open, onClose, onConfirm, label, isEarlyCheckout, earlyCheckoutWarning }: ILocationConfirmDialogProps) {
   const gps = useGps();
   const [loc, setLoc] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+  const [reason, setReason] = useState("");
 
   // dialog kholo ki sathi GPS linne
   useEffect(() => {
     if (!open) {
       setLoc(null);
       setRetryCount(0);
+      setReason("");
       return;
     }
     requestLocation();
@@ -106,6 +110,21 @@ export default function LocationConfirmDialog({ open, onClose, onConfirm, label 
                 </p>
               )}
 
+              {isEarlyCheckout && (
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+                  <p className="text-xs font-medium text-amber-800">
+                    {earlyCheckoutWarning || "You have not reached half-day minimum hours yet. Without an approved reason, today will be marked Absent."}
+                  </p>
+                  <textarea
+                    rows={2}
+                    value={reason}
+                    onChange={(e) => setReason(e.target.value)}
+                    placeholder="Reason for early check-out (optional, sent to Admin/Manager for approval)..."
+                    className="w-full rounded-lg border border-amber-200 bg-white px-2.5 py-2 text-xs text-slate-700 outline-none focus:border-amber-400"
+                  />
+                </div>
+              )}
+
               {/* confirm / retry buttons */}
               <div className="flex gap-3">
                 <button
@@ -115,7 +134,7 @@ export default function LocationConfirmDialog({ open, onClose, onConfirm, label 
                   <RefreshCw size={14} /> Retry Location
                 </button>
                 <button
-                  onClick={() => onConfirm(loc)}
+                  onClick={() => onConfirm({ ...loc, reason: reason.trim() || undefined })}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-hover active:scale-[0.98] transition-all shadow-sm"
                 >
                   <CheckCircle2 size={15} /> Confirm

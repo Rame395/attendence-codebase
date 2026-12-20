@@ -214,6 +214,7 @@ class AuthService {
       department?: string | null;
       designation?: string | null;
       branch?: string | null;
+      shift?: string | null;
       manager?: string | null;
       joiningDate?: string | null;
       departmentName?: string | null;
@@ -456,6 +457,7 @@ class AuthService {
           branch,
           manager: resolvedManager,
           joiningDate: data.joiningDate ? new Date(data.joiningDate) : null,
+          shift: (data as any).shift || null,
           status: "active",
           createdBy,
         });

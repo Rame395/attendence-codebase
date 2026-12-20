@@ -19,6 +19,7 @@ export const CreateEmployeeDTO = z.object({
     branch: z.string().optional(),
     manager: z.string().optional(),
     joiningDate: z.string().optional(),
+    shift: z.string().optional().nullable(),
     // gender-targeted holiday ra reports ko lagi
     gender: z.preprocess(emptyToUndef, z.enum(["male", "female", "other"]).optional()),
 });
@@ -32,6 +33,7 @@ export const UpdateEmployeeDTO = z.object({
     branch: z.string().optional(),
     manager: z.string().optional(),
     joiningDate: z.string().optional(),
+    shift: z.string().optional().nullable(),
     status: z.enum(["active", "inactive"]).optional(),
     gender: z.preprocess(emptyToUndef, z.enum(["male", "female", "other"]).optional()),
 });

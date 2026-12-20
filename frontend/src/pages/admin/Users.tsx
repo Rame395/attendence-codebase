@@ -57,6 +57,7 @@ interface IUserData {
     department?: { _id: string; name: string; code: string } | null;
     designation?: { _id: string; name: string } | null;
     branch?: { _id: string; name: string; code: string } | null;
+    shift?: { _id: string; name: string; startTime: string; endTime: string } | null;
     manager?: { _id: string; name: string; employeeId: string } | null;
     status?: string;
     gender?: "male" | "female" | "other" | null;
@@ -575,6 +576,7 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
     branch: lockedBranch?._id || user.employee?.branch?._id || "",
     department: user.employee?.department?._id || "",
     designation: user.employee?.designation?._id || "",
+    shift: user.employee?.shift?._id || "",
     gender: user.employee?.gender || "",
     joiningDate: user.employee?.joiningDate || "",
   });
@@ -583,6 +585,7 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
   const [departments, setDepartments] = useState<{ _id: string; name: string }[]>([]);
   const [designations, setDesignations] = useState<{ _id: string; name: string }[]>([]);
   const [branches, setBranches] = useState<{ _id: string; name: string }[]>([]);
+  const [shifts, setShifts] = useState<{ _id: string; name: string; startTime: string; endTime: string }[]>([]);
   // photo - select garda instant preview, save pachhi upload/delete huncha
   const [imageFile, setImageFile] = useState<File | null>(null);
   const [removeRequested, setRemoveRequested] = useState(false);
@@ -593,14 +596,16 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
       try {
         const branchId = form.branch;
         const deptId = form.department;
-        const [deptRes, desigRes, branchRes] = await Promise.all([
+        const [deptRes, desigRes, branchRes, shiftRes] = await Promise.all([
           axiosInstance.get("/departments", { params: branchId ? { branch: branchId } : {} }),
           axiosInstance.get("/designations", { params: deptId ? { department: deptId, branch: branchId || undefined } : {} }),
           axiosInstance.get("/branches"),
+          axiosInstance.get("/shifts"),
         ]);
         setDepartments(deptRes.data || []);
         setDesignations(desigRes.data || []);
         setBranches(branchRes.data || []);
+        setShifts(shiftRes.data || []);
       } catch { /* silently fail */ }
     };
     fetchData();
@@ -687,6 +692,7 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
         branch: lockedBranch?._id || form.branch,
         department: isHrAdminRole ? "" : form.department,
         designation: isHrAdminRole ? "" : form.designation,
+        shift: form.shift || "",
         gender: form.gender,
         joiningDate: form.joiningDate,
       }) as unknown as { message?: string; temporaryPassword?: string };
@@ -874,6 +880,18 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
               />
             </div>
           )}
+          <div>
+            <label htmlFor="edit-user-shift" className="block text-sm font-medium text-gray-700 mb-1">Work Shift</label>
+            <select
+              id="edit-user-shift"
+              value={form.shift}
+              onChange={(e) => setForm({ ...form, shift: e.target.value })}
+              className="w-full border border-border rounded-lg px-4 py-2.5 text-sm outline-none focus:border-primary bg-white"
+            >
+              <option value="">Default Company Working Hours</option>
+              {shifts.map((s) => <option key={s._id} value={s._id}>{s.name} ({s.startTime} - {s.endTime})</option>)}
+            </select>
+          </div>
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onClose} className="flex-1 px-5 py-2.5 rounded-lg border border-border text-sm text-gray-600 hover:bg-secondary/30">Cancel</button>
             <button type="submit" disabled={loading} className="flex-1 px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-sm font-medium disabled:opacity-50 transition-colors">
@@ -929,6 +947,7 @@ function AddUserModal({ onClose, onCreated, lockedBranch, isSuperAdmin }: { onCl
       branch: lockedBranch?._id || "",
       joiningDate: "",
       gender: "",
+      shift: "",
       manager: "",
       role: "manager",
     };
@@ -953,6 +972,7 @@ function AddUserModal({ onClose, onCreated, lockedBranch, isSuperAdmin }: { onCl
   const [departments, setDepartments] = useState<{ _id: string; name: string }[]>([]);
   const [designations, setDesignations] = useState<{ _id: string; name: string }[]>([]);
   const [branches, setBranches] = useState<{ _id: string; name: string }[]>([]);
+  const [shifts, setShifts] = useState<{ _id: string; name: string; startTime: string; endTime: string }[]>([]);
   // photo - select garda instant preview, create pachi upload huncha
   const [imageFile, setImageFile] = useState<File | null>(null);
 
@@ -993,6 +1013,7 @@ function AddUserModal({ onClose, onCreated, lockedBranch, isSuperAdmin }: { onCl
       branch: lockedBranch?._id || (branches.length === 1 ? branches[0]._id : ""),
       joiningDate: "",
       gender: "",
+      shift: "",
       manager: "",
       role: "manager",
     });
@@ -1003,9 +1024,13 @@ function AddUserModal({ onClose, onCreated, lockedBranch, isSuperAdmin }: { onCl
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const branchRes = await axiosInstance.get("/branches");
+        const [branchRes, shiftRes] = await Promise.all([
+          axiosInstance.get("/branches"),
+          axiosInstance.get("/shifts"),
+        ]);
         const branchList = (branchRes.data || []) as { _id: string; name: string }[];
         setBranches(branchList);
+        setShifts((shiftRes.data || []) as { _id: string; name: string; startTime: string; endTime: string }[]);
         const initialBranch = lockedBranch?._id || form.branch || (branchList.length === 1 ? branchList[0]._id : "");
         if (initialBranch) {
           if (!form.branch) setForm((f) => ({ ...f, branch: initialBranch }));
@@ -1275,6 +1300,18 @@ function AddUserModal({ onClose, onCreated, lockedBranch, isSuperAdmin }: { onCl
               />
             </div>
           )}
+          <div>
+            <label htmlFor="add-user-shift" className="block text-sm font-medium text-slate-700 mb-1">Work Shift (Optional)</label>
+            <select
+              id="add-user-shift"
+              value={form.shift}
+              onChange={(e) => setForm({ ...form, shift: e.target.value })}
+              className="w-full border border-border rounded-xl px-4 py-2.5 text-sm outline-none focus:border-primary bg-white"
+            >
+              <option value="">Default Company Working Hours</option>
+              {shifts.map((s) => <option key={s._id} value={s._id}>{s.name} ({s.startTime} - {s.endTime})</option>)}
+            </select>
+          </div>
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
             <span className="font-semibold text-slate-700">Login Credentials:</span> A secure temporary password will be automatically generated and emailed to this user upon account creation.
           </div>

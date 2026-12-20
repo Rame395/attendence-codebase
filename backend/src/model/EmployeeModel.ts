@@ -60,6 +60,11 @@ const EmployeeSchema = new mongoose.Schema(
       type: Date,
       default: null,
     },
+    shift: {
+      type: mongoose.Types.ObjectId,
+      ref: "Shift",
+      default: null,
+    },
     profileImage: {
       type: ImageSchema,
       default: null,
