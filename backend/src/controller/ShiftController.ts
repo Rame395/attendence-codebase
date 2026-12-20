@@ -34,7 +34,11 @@ class ShiftController {
       const minimumWorkingMinutes =
         req.body.minimumWorkingMinutes ?? Math.max(30, Math.round(duration * 0.85));
       const halfDayMinimumMinutes =
-        req.body.halfDayMinimumMinutes ?? Math.max(30, Math.round(duration * 0.5));
+        req.body.halfDayMinimumMinutes ?? Math.min(Math.max(30, Math.round(duration * 0.5)), minimumWorkingMinutes);
+
+      if (halfDayMinimumMinutes > minimumWorkingMinutes) {
+        throw { code: 422, message: "Half-day minimum minutes cannot exceed full-day minimum minutes" };
+      }
 
       const rawUserId = req.loggedInUser?._id?.toString();
       const actorId = rawUserId && mongoose.isObjectIdOrHexString(rawUserId) ? rawUserId : null;
@@ -79,6 +83,15 @@ class ShiftController {
     try {
       const { id } = req.params;
       if (Array.isArray(id)) throw { code: 400, message: "Invalid ID" };
+
+      const existingShift = await ShiftModel.findById(id).lean();
+      if (!existingShift) throw { code: 404, message: "Shift not found" };
+
+      const nextMin = req.body.minimumWorkingMinutes ?? existingShift.minimumWorkingMinutes;
+      const nextHalf = req.body.halfDayMinimumMinutes ?? existingShift.halfDayMinimumMinutes;
+      if (nextHalf > nextMin) {
+        throw { code: 422, message: "Half-day minimum minutes cannot exceed full-day minimum minutes" };
+      }
 
       const rawUserId = req.loggedInUser?._id?.toString();
       const actorId = rawUserId && mongoose.isObjectIdOrHexString(rawUserId) ? rawUserId : null;

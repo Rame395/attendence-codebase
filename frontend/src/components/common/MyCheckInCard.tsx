@@ -7,7 +7,7 @@ import { useAppSelector } from "../../lib/hooks/redux";
 import { useTodayHoliday } from "../../lib/hooks/useTodayHoliday";
 import { useQrAttendance } from "../../lib/hooks/useQrAttendance";
 import { formatTime } from "../../lib/nepali-date";
-import LocationConfirmDialog from "./LocationConfirmDialog";
+import LocationConfirmDialog, { EarlyCheckoutReasonModal } from "./LocationConfirmDialog";
 import QrScannerModal from "./QrScannerModal";
 
 interface ITodayStatus {
@@ -107,8 +107,38 @@ export default function MyCheckInCard() {
     setConfirmOpen(true);
   };
 
-  const { scannerOpen, setScannerOpen, qrSubmitting, handleQrScanned } = useQrAttendance({
+  const sessionsList = status.sessions || [];
+  const hasOpenSession = status.hasOpenSession ?? (status.checkedIn && !status.checkedOut);
+  const closedSessionMinutes = sessionsList.reduce(
+    (sum, s) => sum + (s.checkOut?.time ? Number(s.durationMinutes || 0) : 0),
+    0,
+  );
+  const activeSession =
+    sessionsList.find((s) => s.checkIn?.time && !s.checkOut?.time) ||
+    (!status.checkedOut && status.today?.checkIn?.time ? { checkIn: status.today.checkIn } : null);
+  const activeElapsed = activeSession
+    ? Math.max(0, Math.round((Date.now() - new Date(activeSession.checkIn.time).getTime()) / 60000))
+    : 0;
+  const projectedCheckoutMinutes = closedSessionMinutes + activeElapsed;
+
+  const {
+    scannerOpen,
+    setScannerOpen,
+    qrSubmitting,
+    handleQrScanned,
+    earlyReasonModalOpen,
+    submitEarlyQrCheckout,
+    cancelEarlyQrCheckout,
+  } = useQrAttendance({
     enabled: canUseQr,
+    earlyCheckoutInfo: status.shiftConfig
+      ? {
+          hasOpenSession,
+          projectedMinutes: projectedCheckoutMinutes,
+          halfDayMinimumMinutes: status.shiftConfig.halfDayMinimumMinutes,
+          shiftName: status.shiftConfig.shiftName,
+        }
+      : null,
     onSuccess: () => void fetchStatus(true),
   });
 
@@ -129,7 +159,6 @@ export default function MyCheckInCard() {
     );
   }
 
-  const hasOpenSession = status.hasOpenSession ?? (status.checkedIn && !status.checkedOut);
   const done = status.checkedIn && !hasOpenSession;
 
   return (
@@ -137,7 +166,19 @@ export default function MyCheckInCard() {
       <div className="rounded-2xl bg-primary p-5 sm:p-6 text-white shadow-lg shadow-primary/20">
         <div className="flex flex-col sm:flex-row sm:items-center gap-4">
           <div className="flex-1 min-w-0">
-            <p className="text-xs uppercase tracking-widest text-white/60 font-semibold">My Attendance Today</p>
+            <div className="flex items-center gap-2 flex-wrap">
+              <p className="text-xs uppercase tracking-widest text-white/60 font-semibold">My Attendance Today</p>
+              {status.shiftConfig && (
+                <span className="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-medium text-white/90">
+                  {status.shiftConfig.shiftName} ({status.shiftConfig.startTime}–{status.shiftConfig.endTime})
+                </span>
+              )}
+              {sessionsList.length > 1 && (
+                <span className="px-2 py-0.5 rounded-full bg-white/15 text-[10px] font-medium text-white/90">
+                  {sessionsList.length} sessions
+                </span>
+              )}
+            </div>
             <div className="mt-1.5 flex items-center gap-2 flex-wrap">
               {!status.checkedIn ? (
                 todayHoliday ? (
@@ -151,13 +192,13 @@ export default function MyCheckInCard() {
                 )
               ) : done ? (
                 <span className="inline-flex items-center gap-1.5 text-sm font-medium">
-                  <CheckCircle2 size={15} /> Done for today
+                  <CheckCircle2 size={15} /> Session closed
                   {status.today?.workingMinutes ? <span className="text-white/70">· {(status.today.workingMinutes / 60).toFixed(1)}h worked</span> : null}
                 </span>
               ) : (
                 <span className="inline-flex items-center gap-1.5 text-sm font-medium">
                   <span className="w-2 h-2 rounded-full bg-green-300 animate-pulse" /> Checked in
-                  {status.today?.checkIn?.time ? <span className="text-white/70">at {formatTime(status.today.checkIn.time)}</span> : null}
+                  {activeSession?.checkIn?.time ? <span className="text-white/70">at {formatTime(activeSession.checkIn.time)}</span> : null}
                   <span className="text-white/70">· tap Check Out when you leave</span>
                 </span>
               )}
@@ -203,27 +244,34 @@ export default function MyCheckInCard() {
         isEarlyCheckout={
           confirmAction === "checkout" &&
           status.shiftConfig != null &&
-          (() => {
-            const sessions = status.sessions || [];
-            const closedMins = sessions.reduce((sum, s) => sum + (s.checkOut?.time ? (s.durationMinutes || 0) : 0), 0);
-            const openSess = sessions.find((s) => s.checkIn?.time && !s.checkOut?.time) || (status.today?.checkIn?.time ? { checkIn: status.today.checkIn } : null);
-            const openMins = openSess ? Math.max(0, Math.round((Date.now() - new Date(openSess.checkIn.time).getTime()) / 60000)) : 0;
-            return closedMins + openMins < status.shiftConfig.halfDayMinimumMinutes;
-          })()
+          projectedCheckoutMinutes < status.shiftConfig.halfDayMinimumMinutes
         }
         earlyCheckoutWarning={
           status.shiftConfig
-            ? `Half-day requires at least ${status.shiftConfig.halfDayMinimumMinutes} mins (${status.shiftConfig.shiftName}). Checking out now will mark Absent unless Admin/Manager approves your reason.`
+            ? `Worked ${projectedCheckoutMinutes}m so far. Half-day requires ${status.shiftConfig.halfDayMinimumMinutes}m (${status.shiftConfig.shiftName}).`
             : undefined
         }
       />
 
       {canUseQr && (
-        <QrScannerModal
-          open={scannerOpen}
-          onClose={() => setScannerOpen(false)}
-          onScanned={handleQrScanned}
-        />
+        <>
+          <QrScannerModal
+            open={scannerOpen}
+            onClose={() => setScannerOpen(false)}
+            onScanned={handleQrScanned}
+          />
+          <EarlyCheckoutReasonModal
+            open={earlyReasonModalOpen}
+            warning={
+              status.shiftConfig
+                ? `Worked ${projectedCheckoutMinutes}m so far. Half-day requires ${status.shiftConfig.halfDayMinimumMinutes}m (${status.shiftConfig.shiftName}).`
+                : undefined
+            }
+            submitting={qrSubmitting}
+            onSubmit={(reason) => void submitEarlyQrCheckout(reason)}
+            onCancel={cancelEarlyQrCheckout}
+          />
+        </>
       )}
     </>
   );

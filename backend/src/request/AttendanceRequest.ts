@@ -41,4 +41,5 @@ export const QrScanDTO = z.object({
     latitude: z.number(),
     longitude: z.number(),
     accuracy: z.number().optional(),
+    reason: z.string().trim().max(500).optional(),
 });

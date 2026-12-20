@@ -5,9 +5,18 @@ import axiosInstance from "../../config/ApiClient";
 import { getErrorMessage } from "../getErrorMessage";
 import { useGps } from "./useGps";
 
+interface EarlyCheckoutInfo {
+  hasOpenSession: boolean;
+  projectedMinutes: number;
+  halfDayMinimumMinutes: number;
+  shiftName?: string;
+}
+
 interface UseQrAttendanceOptions {
   /** Whether the current user role is allowed to mark attendance via QR scan (employee / manager). */
   enabled?: boolean;
+  /** Optional shift & worked-time context to prompt for early check-out reason before submitting QR check-out. */
+  earlyCheckoutInfo?: EarlyCheckoutInfo | null;
   /** Callback to refresh attendance status after a successful QR check-in/out. */
   onSuccess?: () => void;
 }
@@ -16,15 +25,18 @@ interface UseQrAttendanceOptions {
  * Shared hook for QR + GPS attendance on Employee and Manager dashboards.
  * Handles both native camera URL scans (`?qr=<token>`) and in-app QrScannerModal scans.
  */
-export function useQrAttendance({ enabled = true, onSuccess }: UseQrAttendanceOptions) {
+export function useQrAttendance({ enabled = true, earlyCheckoutInfo, onSuccess }: UseQrAttendanceOptions) {
   const [searchParams, setSearchParams] = useSearchParams();
   const gps = useGps();
   const [scannerOpen, setScannerOpen] = useState(false);
   const [qrSubmitting, setQrSubmitting] = useState(false);
+  const [pendingEarlyQrToken, setPendingEarlyQrToken] = useState<string | null>(null);
   const handledTokenRef = useRef<string | null>(null);
+  const earlyInfoRef = useRef<EarlyCheckoutInfo | null | undefined>(earlyCheckoutInfo);
+  earlyInfoRef.current = earlyCheckoutInfo;
 
-  const submitQrScan = useCallback(
-    async (qrToken: string) => {
+  const executeQrScan = useCallback(
+    async (qrToken: string, reason?: string) => {
       const token = qrToken.trim();
       if (!token || qrSubmitting) return;
 
@@ -37,14 +49,22 @@ export function useQrAttendance({ enabled = true, onSuccess }: UseQrAttendanceOp
           latitude: location.latitude,
           longitude: location.longitude,
           accuracy: location.accuracy,
+          ...(reason ? { reason } : {}),
         })) as unknown as {
           message?: string;
-          data?: { action?: "check_in" | "check_out"; record?: { status?: string } };
+          data?: { action?: "check_in" | "check_out"; record?: { status?: string; earlyLeaveStatus?: string } };
         };
 
         toast.dismiss(toastId);
-        if (res?.data?.action === "check_out" && res?.data?.record?.status === "absent") {
-          toast.error("Checked out via QR, but minimum working minutes not completed - marked absent.");
+        const recStatus = res?.data?.record?.status;
+        if (res?.data?.action === "check_out" && recStatus === "absent") {
+          toast.info(
+            res?.data?.record?.earlyLeaveStatus === "pending"
+              ? "Checked out early via QR. Reason submitted for Admin/Manager approval."
+              : "Checked out early via QR — marked absent unless approved.",
+          );
+        } else if (res?.data?.action === "check_out" && recStatus === "half_day") {
+          toast.success("Checked out via QR — marked Half Day.");
         } else {
           toast.success(res?.message || "QR attendance recorded!");
         }
@@ -58,6 +78,36 @@ export function useQrAttendance({ enabled = true, onSuccess }: UseQrAttendanceOp
     },
     [gps, onSuccess, qrSubmitting],
   );
+
+  const submitQrScan = useCallback(
+    async (qrToken: string) => {
+      const token = qrToken.trim();
+      if (!token || qrSubmitting) return;
+
+      const info = earlyInfoRef.current;
+      if (info?.hasOpenSession && info.projectedMinutes < info.halfDayMinimumMinutes) {
+        setPendingEarlyQrToken(token);
+        return;
+      }
+
+      await executeQrScan(token);
+    },
+    [executeQrScan, qrSubmitting],
+  );
+
+  const submitEarlyQrCheckout = useCallback(
+    async (reason?: string) => {
+      const token = pendingEarlyQrToken;
+      setPendingEarlyQrToken(null);
+      if (!token) return;
+      await executeQrScan(token, reason);
+    },
+    [executeQrScan, pendingEarlyQrToken],
+  );
+
+  const cancelEarlyQrCheckout = useCallback(() => {
+    setPendingEarlyQrToken(null);
+  }, []);
 
   // Auto-trigger when opened via native phone camera link `/scan?qr=...`
   useEffect(() => {
@@ -86,5 +136,8 @@ export function useQrAttendance({ enabled = true, onSuccess }: UseQrAttendanceOp
     setScannerOpen,
     qrSubmitting,
     handleQrScanned,
+    earlyReasonModalOpen: Boolean(pendingEarlyQrToken),
+    submitEarlyQrCheckout,
+    cancelEarlyQrCheckout,
   };
 }

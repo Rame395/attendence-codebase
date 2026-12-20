@@ -16,14 +16,18 @@ export default function LocationConfirmDialog({ open, onClose, onConfirm, label,
   const gps = useGps();
   const [loc, setLoc] = useState<{ latitude: number; longitude: number; accuracy: number } | null>(null);
   const [retryCount, setRetryCount] = useState(0);
+  const [checkoutMode, setCheckoutMode] = useState<"early_leave" | "break">("early_leave");
   const [reason, setReason] = useState("");
+  const [reasonError, setReasonError] = useState("");
 
   // dialog kholo ki sathi GPS linne
   useEffect(() => {
     if (!open) {
       setLoc(null);
       setRetryCount(0);
+      setCheckoutMode("early_leave");
       setReason("");
+      setReasonError("");
       return;
     }
     requestLocation();
@@ -111,17 +115,62 @@ export default function LocationConfirmDialog({ open, onClose, onConfirm, label,
               )}
 
               {isEarlyCheckout && (
-                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2">
+                <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2.5">
                   <p className="text-xs font-medium text-amber-800">
-                    {earlyCheckoutWarning || "You have not reached half-day minimum hours yet. Without an approved reason, today will be marked Absent."}
+                    {earlyCheckoutWarning || "You have not reached half-day minimum hours yet."}
                   </p>
-                  <textarea
-                    rows={2}
-                    value={reason}
-                    onChange={(e) => setReason(e.target.value)}
-                    placeholder="Reason for early check-out (optional, sent to Admin/Manager for approval)..."
-                    className="w-full rounded-lg border border-amber-200 bg-white px-2.5 py-2 text-xs text-slate-700 outline-none focus:border-amber-400"
-                  />
+                  <div className="grid grid-cols-2 gap-1.5">
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCheckoutMode("early_leave");
+                        setReasonError("");
+                      }}
+                      className={`px-2.5 py-2 rounded-lg text-[11px] font-semibold border transition-colors text-left ${
+                        checkoutMode === "early_leave"
+                          ? "bg-amber-600 text-white border-amber-600"
+                          : "bg-white text-slate-700 border-amber-200 hover:bg-amber-100/60"
+                      }`}
+                    >
+                      Leaving early today
+                    </button>
+                    <button
+                      type="button"
+                      onClick={() => {
+                        setCheckoutMode("break");
+                        setReasonError("");
+                      }}
+                      className={`px-2.5 py-2 rounded-lg text-[11px] font-semibold border transition-colors text-left ${
+                        checkoutMode === "break"
+                          ? "bg-primary text-white border-primary"
+                          : "bg-white text-slate-700 border-amber-200 hover:bg-amber-100/60"
+                      }`}
+                    >
+                      Taking a break
+                    </button>
+                  </div>
+                  {checkoutMode === "early_leave" ? (
+                    <div className="space-y-1">
+                      <textarea
+                        rows={2}
+                        value={reason}
+                        onChange={(e) => {
+                          setReason(e.target.value);
+                          if (reasonError) setReasonError("");
+                        }}
+                        placeholder="Enter reason for leaving early (required for Half-Day approval)..."
+                        className="w-full rounded-lg border border-amber-200 bg-white px-2.5 py-2 text-xs text-slate-700 outline-none focus:border-amber-400"
+                      />
+                      {reasonError && <p className="text-[11px] font-medium text-red-600">{reasonError}</p>}
+                      <p className="text-[10px] text-amber-700">
+                        Sent to Admin/Manager for Half-Day approval instead of Absent.
+                      </p>
+                    </div>
+                  ) : (
+                    <p className="text-[11px] text-slate-600 bg-white/80 rounded-lg px-2.5 py-2 border border-amber-200/70">
+                      No reason needed for breaks. You can check back in later; if you don&apos;t return to reach half-day hours, today stays Absent.
+                    </p>
+                  )}
                 </div>
               )}
 
@@ -134,7 +183,16 @@ export default function LocationConfirmDialog({ open, onClose, onConfirm, label,
                   <RefreshCw size={14} /> Retry Location
                 </button>
                 <button
-                  onClick={() => onConfirm({ ...loc, reason: reason.trim() || undefined })}
+                  onClick={() => {
+                    if (isEarlyCheckout && checkoutMode === "early_leave" && !reason.trim()) {
+                      setReasonError("Please enter a reason or switch to 'Taking a break'.");
+                      return;
+                    }
+                    onConfirm({
+                      ...loc,
+                      reason: isEarlyCheckout && checkoutMode === "early_leave" ? reason.trim() : undefined,
+                    });
+                  }}
                   className="flex-1 inline-flex items-center justify-center gap-1.5 px-4 py-3 rounded-xl bg-primary text-white text-sm font-bold hover:bg-primary-hover active:scale-[0.98] transition-all shadow-sm"
                 >
                   <CheckCircle2 size={15} /> Confirm
@@ -142,6 +200,129 @@ export default function LocationConfirmDialog({ open, onClose, onConfirm, label,
               </div>
             </>
           ) : null}
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface IEarlyCheckoutReasonModalProps {
+  open: boolean;
+  warning?: string;
+  submitting?: boolean;
+  onSubmit: (reason?: string) => void;
+  onCancel: () => void;
+}
+
+export function EarlyCheckoutReasonModal({
+  open,
+  warning,
+  submitting,
+  onSubmit,
+  onCancel,
+}: IEarlyCheckoutReasonModalProps) {
+  const [mode, setMode] = useState<"early_leave" | "break">("early_leave");
+  const [reason, setReason] = useState("");
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    if (!open) {
+      setMode("early_leave");
+      setReason("");
+      setError("");
+    }
+  }, [open]);
+
+  if (!open) return null;
+
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onCancel} />
+      <div className="relative z-10 w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-border overflow-hidden">
+        <div className="flex items-center justify-between px-5 pt-5 pb-3">
+          <h3 className="text-base font-bold text-slate-900">Early Check-Out</h3>
+          <button type="button" onClick={onCancel} aria-label="Cancel early check-out" className="p-1 rounded-lg hover:bg-slate-100 text-slate-400">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="px-5 pb-5 space-y-3">
+          <div className="rounded-xl border border-amber-200 bg-amber-50 p-3 space-y-2.5">
+            <p className="text-xs font-medium text-amber-800">
+              {warning || "You have not reached half-day minimum hours yet."}
+            </p>
+            <div className="grid grid-cols-2 gap-1.5">
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("early_leave");
+                  setError("");
+                }}
+                className={`px-2.5 py-2 rounded-lg text-[11px] font-semibold border transition-colors text-left ${
+                  mode === "early_leave"
+                    ? "bg-amber-600 text-white border-amber-600"
+                    : "bg-white text-slate-700 border-amber-200 hover:bg-amber-100/60"
+                }`}
+              >
+                Leaving early today
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setMode("break");
+                  setError("");
+                }}
+                className={`px-2.5 py-2 rounded-lg text-[11px] font-semibold border transition-colors text-left ${
+                  mode === "break"
+                    ? "bg-primary text-white border-primary"
+                    : "bg-white text-slate-700 border-amber-200 hover:bg-amber-100/60"
+                }`}
+              >
+                Taking a break
+              </button>
+            </div>
+            {mode === "early_leave" ? (
+              <div className="space-y-1">
+                <textarea
+                  rows={2}
+                  value={reason}
+                  onChange={(e) => {
+                    setReason(e.target.value);
+                    if (error) setError("");
+                  }}
+                  placeholder="Enter reason for leaving early (sent to Admin/Manager)..."
+                  className="w-full rounded-lg border border-amber-200 bg-white px-2.5 py-2 text-xs text-slate-700 outline-none focus:border-amber-400"
+                />
+                {error && <p className="text-[11px] font-medium text-red-600">{error}</p>}
+              </div>
+            ) : (
+              <p className="text-[11px] text-slate-600 bg-white/80 rounded-lg px-2.5 py-2 border border-amber-200/70">
+                No reason needed for breaks. Scan QR or Check In again when you return.
+              </p>
+            )}
+          </div>
+          <div className="flex gap-2.5">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={() => {
+                if (mode === "early_leave" && !reason.trim()) {
+                  setError("Please enter a reason or select 'Taking a break'.");
+                  return;
+                }
+                onSubmit(mode === "early_leave" ? reason.trim() : undefined);
+              }}
+              className="flex-1 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover disabled:opacity-50"
+            >
+              {submitting ? "Submitting..." : "Confirm QR Out"}
+            </button>
+          </div>
         </div>
       </div>
     </div>

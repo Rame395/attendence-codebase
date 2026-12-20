@@ -130,6 +130,10 @@ export default function Settings() {
       toast.error("Shift name is required");
       return;
     }
+    if (shiftForm.halfDayMinimumMinutes > shiftForm.minimumWorkingMinutes) {
+      toast.error("Half-day minimum minutes cannot exceed full-day minimum minutes");
+      return;
+    }
     try {
       setSavingShift(true);
       if (editingShift) {
@@ -628,6 +632,16 @@ export default function Settings() {
                   />
                 </div>
               </div>
+              {(() => {
+                const dur = calcShiftMinutes(shiftForm.startTime, shiftForm.endTime);
+                const hrs = Math.floor(dur / 60);
+                const mins = dur % 60;
+                return (
+                  <p className="text-[11px] font-medium text-primary -mt-1">
+                    Shift duration: {hrs}h {mins}m ({dur} mins)
+                  </p>
+                );
+              })()}
               <div className="grid grid-cols-3 gap-3">
                 <div>
                   <label className="block text-xs font-semibold text-slate-700 mb-1">Grace (mins)</label>

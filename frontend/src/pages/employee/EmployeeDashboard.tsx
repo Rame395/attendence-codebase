@@ -21,7 +21,7 @@ import { formatDateDual, formatWorkingMinutes, formatTime } from "../../lib/nepa
 import { useCalendarPreference } from "../../lib/hooks/useCalendarPreference";
 import PWAInstallBanner from "../../components/pwa/PWAInstallBanner";
 import Avatar from "../../components/common/Avatar";
-import LocationConfirmDialog from "../../components/common/LocationConfirmDialog";
+import LocationConfirmDialog, { EarlyCheckoutReasonModal } from "../../components/common/LocationConfirmDialog";
 import QrScannerModal from "../../components/common/QrScannerModal";
 
 interface ISessionEntry {
@@ -191,23 +191,48 @@ export default function EmployeeDashboard() {
     setConfirmOpen(true);
   };
 
-  const { scannerOpen, setScannerOpen, qrSubmitting, handleQrScanned } = useQrAttendance({
+  const now = clock;
+  const sessionsList = status.sessions || [];
+  const hasOpenSession = status.hasOpenSession ?? (status.checkedIn && !status.checkedOut);
+  const closedSessionMinutes = sessionsList.reduce(
+    (sum, s) => sum + (s.checkOut?.time ? Number(s.durationMinutes || 0) : 0),
+    0,
+  );
+  const activeSession =
+    sessionsList.find((s) => s.checkIn?.time && !s.checkOut?.time) ||
+    (!status.checkedOut && status.today?.checkIn?.time ? { checkIn: status.today.checkIn } : null);
+  const activeElapsed = activeSession
+    ? Math.max(0, Math.round((now.getTime() - new Date(activeSession.checkIn.time).getTime()) / 60000))
+    : 0;
+  const projectedCheckoutMinutes = closedSessionMinutes + activeElapsed;
+  const liveMinutes = hasOpenSession ? projectedCheckoutMinutes : null;
+
+  const {
+    scannerOpen,
+    setScannerOpen,
+    qrSubmitting,
+    handleQrScanned,
+    earlyReasonModalOpen,
+    submitEarlyQrCheckout,
+    cancelEarlyQrCheckout,
+  } = useQrAttendance({
     enabled: true,
+    earlyCheckoutInfo: status.shiftConfig
+      ? {
+          hasOpenSession,
+          projectedMinutes: projectedCheckoutMinutes,
+          halfDayMinimumMinutes: status.shiftConfig.halfDayMinimumMinutes,
+          shiftName: status.shiftConfig.shiftName,
+        }
+      : null,
     onSuccess: fetchData,
   });
 
-  const now = clock;
   const hour = now.getHours();
   const greeting = hour < 12 ? "Good Morning" : hour < 17 ? "Good Afternoon" : "Good Evening";
   // name nabhaye matra fallback
   const fullName = employeeName || "there";
   const firstName = fullName.split(" ")[0];
-
-  // check-in bhayeko chha tara checkout baki chha bhane live working minutes
-  const liveMinutes =
-    status.today?.checkIn?.time && !status.checkedOut
-      ? Math.max(0, Math.round((now.getTime() - new Date(status.today.checkIn.time).getTime()) / 60000))
-      : null;
 
   if (loading) {
     return (
@@ -240,16 +265,21 @@ export default function EmployeeDashboard() {
         <div className="pointer-events-none absolute -bottom-24 -left-12 h-56 w-56 rounded-full bg-secondary/10 blur-3xl" />
 
         <div className="relative">
-          {/* top row - branch geofence info */}
-          <div className="flex items-center justify-between mb-5">
-            {status.today?.branch ? (
-              <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur text-[11px] font-medium text-secondary border border-white/10">
-                <MapPin size={11} />
-                {status.today.branch.name} · {status.today.branch.geofenceRadius}m zone
-              </span>
-            ) : (
-              <span />
-            )}
+          {/* top row - branch geofence + shift info */}
+          <div className="flex items-center justify-between gap-2 mb-5">
+            <div className="flex flex-wrap items-center gap-1.5">
+              {status.today?.branch && (
+                <span className="inline-flex items-center gap-1.5 px-3 py-1 rounded-full bg-white/10 backdrop-blur text-[11px] font-medium text-secondary border border-white/10">
+                  <MapPin size={11} />
+                  {status.today.branch.name} · {status.today.branch.geofenceRadius}m zone
+                </span>
+              )}
+              {status.shiftConfig && (
+                <span className="inline-flex items-center px-2.5 py-1 rounded-full bg-white/10 text-[11px] font-medium text-white/85 border border-white/10">
+                  {status.shiftConfig.shiftName} · {status.shiftConfig.startTime}–{status.shiftConfig.endTime}
+                </span>
+              )}
+            </div>
             <div className="text-right">
               <p className="text-2xl font-bold tabular-nums tracking-tight">
                 {now.toLocaleTimeString("en-US", { hour: "numeric", minute: "2-digit" })}
@@ -293,7 +323,7 @@ export default function EmployeeDashboard() {
                 </div>
               </>
             )
-          ) : (status.hasOpenSession ?? !status.checkedOut) ? (
+          ) : hasOpenSession ? (
             <>
               {/* timeline - checkin -> checkout */}
               <div className="flex items-center gap-3">
@@ -308,15 +338,31 @@ export default function EmployeeDashboard() {
 
               <div className="grid grid-cols-2 gap-4 mt-4">
                 <div>
-                  <p className="text-xs text-secondary flex items-center gap-1"><CheckCircle2 size={12} /> Checked in</p>
-                  <p className="text-2xl font-bold mt-1 tabular-nums">{formatTime(status.today?.checkIn?.time)}</p>
-                  <p className="text-[11px] text-white/60">{status.today?.checkIn?.distance != null ? `${status.today.checkIn.distance}m from office` : ""}</p>
+                  <p className="text-xs text-secondary flex items-center gap-1">
+                    <CheckCircle2 size={12} /> {sessionsList.length > 1 ? `Session #${sessionsList.length} in` : "Checked in"}
+                  </p>
+                  <p className="text-2xl font-bold mt-1 tabular-nums">
+                    {formatTime(activeSession?.checkIn?.time || status.today?.checkIn?.time)}
+                  </p>
+                  <p className="text-[11px] text-white/60">
+                    {status.today?.checkIn?.distance != null ? `${status.today.checkIn.distance}m from office` : ""}
+                  </p>
                 </div>
                 <div className="text-right">
                   <p className="text-xs text-white/60">Check out</p>
                   <p className="text-2xl font-bold mt-1 text-white/40">--:--</p>
                 </div>
               </div>
+
+              {sessionsList.length > 1 && (
+                <div className="mt-3 flex flex-wrap gap-1.5">
+                  {sessionsList.map((s, idx) => (
+                    <span key={idx} className="px-2.5 py-1 rounded-lg bg-white/10 text-[11px] text-white/80 tabular-nums">
+                      #{idx + 1}: {formatTime(s.checkIn.time)} – {s.checkOut?.time ? formatTime(s.checkOut.time) : "Active"}
+                    </span>
+                  ))}
+                </div>
+              )}
 
               <div className="mt-5 flex gap-3">
                 <button
@@ -397,15 +443,33 @@ export default function EmployeeDashboard() {
 
       {/* today's status pill */}
       {status.today?.status && (
-        <div className="flex items-center gap-2 rounded-2xl bg-white border border-border p-4 shadow-sm">
-          <span className={`w-2 h-2 rounded-full ${["present", "late"].includes(status.today.status) ? "bg-primary" : status.today.status === "half_day" ? "bg-orange-500" : "bg-slate-400"}`} />
-          <span className="text-sm text-slate-600">Today's status:</span>
-          <span className={`ml-auto px-3 py-1 rounded-full text-xs font-semibold capitalize ${
-            ["present", "late"].includes(status.today.status) ? "bg-secondary text-primary" :
-            status.today.status === "half_day" ? "bg-orange-100 text-orange-700" : "bg-slate-100 text-slate-700"
-          }`}>
-            {status.today.status.replace("_", " ")}
-          </span>
+        <div className="rounded-2xl bg-white border border-border p-4 shadow-sm space-y-2">
+          <div className="flex items-center gap-2">
+            <span className={`w-2 h-2 rounded-full ${["present", "late"].includes(status.today.status) ? "bg-primary" : status.today.status === "half_day" ? "bg-orange-500" : "bg-slate-400"}`} />
+            <span className="text-sm text-slate-600">Today's status:</span>
+            <span className={`ml-auto px-3 py-1 rounded-full text-xs font-semibold capitalize ${
+              ["present", "late"].includes(status.today.status) ? "bg-secondary text-primary" :
+              status.today.status === "half_day" ? "bg-orange-100 text-orange-700" : "bg-slate-100 text-slate-700"
+            }`}>
+              {status.today.status.replace("_", " ")}
+            </span>
+          </div>
+          {status.today.earlyLeaveStatus && status.today.earlyLeaveStatus !== "none" && (
+            <div className="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-slate-100 text-xs">
+              <span className="text-slate-500 truncate">
+                Early leave: {status.today.earlyLeaveReason || "Reason submitted"}
+              </span>
+              <span className={`px-2 py-0.5 rounded-full font-semibold capitalize ${
+                status.today.earlyLeaveStatus === "approved"
+                  ? "bg-emerald-50 text-emerald-700"
+                  : status.today.earlyLeaveStatus === "rejected"
+                    ? "bg-red-50 text-red-700"
+                    : "bg-amber-50 text-amber-700"
+              }`}>
+                {status.today.earlyLeaveStatus === "pending" ? "Pending approval" : status.today.earlyLeaveStatus}
+              </span>
+            </div>
+          )}
         </div>
       )}
 
@@ -461,19 +525,25 @@ export default function EmployeeDashboard() {
         isEarlyCheckout={
           confirmAction === "checkout" &&
           status.shiftConfig != null &&
-          (() => {
-            const sessions = status.sessions || [];
-            const closedMins = sessions.reduce((sum, s) => sum + (s.checkOut?.time ? (s.durationMinutes || 0) : 0), 0);
-            const openSess = sessions.find((s) => s.checkIn?.time && !s.checkOut?.time) || (status.today?.checkIn?.time ? { checkIn: status.today.checkIn } : null);
-            const openMins = openSess ? Math.max(0, Math.round((Date.now() - new Date(openSess.checkIn.time).getTime()) / 60000)) : 0;
-            return closedMins + openMins < status.shiftConfig.halfDayMinimumMinutes;
-          })()
+          projectedCheckoutMinutes < status.shiftConfig.halfDayMinimumMinutes
         }
         earlyCheckoutWarning={
           status.shiftConfig
-            ? `Half-day requires at least ${status.shiftConfig.halfDayMinimumMinutes} mins (${status.shiftConfig.shiftName}). Checking out now will mark Absent unless Admin/Manager approves your reason.`
+            ? `Worked ${projectedCheckoutMinutes}m so far. Half-day requires ${status.shiftConfig.halfDayMinimumMinutes}m (${status.shiftConfig.shiftName}).`
             : undefined
         }
+      />
+
+      <EarlyCheckoutReasonModal
+        open={earlyReasonModalOpen}
+        warning={
+          status.shiftConfig
+            ? `Worked ${projectedCheckoutMinutes}m so far. Half-day requires ${status.shiftConfig.halfDayMinimumMinutes}m (${status.shiftConfig.shiftName}).`
+            : undefined
+        }
+        submitting={qrSubmitting}
+        onSubmit={(reason) => void submitEarlyQrCheckout(reason)}
+        onCancel={cancelEarlyQrCheckout}
       />
 
       <QrScannerModal

@@ -218,6 +218,7 @@ class EmployeeController {
       if (!data.department) data.department = null;
       if (!data.designation) data.designation = null;
       if (!data.branch) data.branch = null;
+      if (!data.shift) data.shift = null;
       if (!data.manager) data.manager = null;
 
       // branch-scoped le aafno branch ma matra add - na diye auto-fill, arko 403
@@ -278,7 +279,11 @@ class EmployeeController {
       if (req.loggedInUser?.role === "manager") {
         delete req.body.branch;
         delete req.body.department;
+        delete req.body.shift;
         delete req.body.manager;
+      }
+      if (req.body && "shift" in req.body) {
+        req.body.shift = req.body.shift ? String(req.body.shift).trim() : null;
       }
 
       const oldEmployee: any =

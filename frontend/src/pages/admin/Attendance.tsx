@@ -18,8 +18,10 @@ interface IAttendance {
     employeeId: string;
     email?: string;
     department?: { name?: string; code?: string } | null;
+    shift?: { name: string; startTime: string; endTime: string } | null;
   } | null;
   branch?: { name: string } | null;
+  shift?: { name: string; startTime: string; endTime: string } | null;
   date: string;
   checkIn?: { time: string; distance?: number; accuracy?: number } | null;
   checkOut?: { time: string; distance?: number; accuracy?: number } | null;
@@ -618,7 +620,12 @@ export default function Attendance() {
                         </div>
                         <div>
                           <p className="text-sm font-medium text-slate-800">{rec.employee?.name || "Unknown"}</p>
-                          <p className="text-[11px] text-slate-500">{rec.employee?.employeeId || "-"}</p>
+                          <p className="text-[11px] text-slate-500">
+                            {rec.employee?.employeeId || "-"}
+                            {(rec.shift || rec.employee?.shift) && (
+                              <span className="text-primary"> · {(rec.shift || rec.employee?.shift)!.name}</span>
+                            )}
+                          </p>
                         </div>
                       </div>
                     </td>
@@ -653,10 +660,27 @@ export default function Attendance() {
                       <span className={`inline-flex px-3 py-1 rounded-full text-xs font-medium capitalize ${getStatusBadge(rec.status)}`}>
                         {rec.status.replace("_", " ")}
                       </span>
-                      {rec.earlyLeaveReason && (
-                        <p className="text-[11px] text-slate-500 mt-1 max-w-[200px] truncate" title={rec.earlyLeaveReason}>
-                          Reason: {rec.earlyLeaveReason}
-                        </p>
+                      {(rec.earlyLeaveReason || (rec.earlyLeaveStatus && rec.earlyLeaveStatus !== "none")) && (
+                        <div className="mt-1 flex flex-wrap items-center gap-1.5">
+                          {rec.earlyLeaveStatus && rec.earlyLeaveStatus !== "none" && (
+                            <span
+                              className={`inline-flex px-2 py-0.5 rounded-full text-[10px] font-semibold capitalize ${
+                                rec.earlyLeaveStatus === "approved"
+                                  ? "bg-emerald-50 text-emerald-700"
+                                  : rec.earlyLeaveStatus === "rejected"
+                                    ? "bg-red-50 text-red-700"
+                                    : "bg-amber-50 text-amber-700"
+                              }`}
+                            >
+                              Early Leave: {rec.earlyLeaveStatus}
+                            </span>
+                          )}
+                          {rec.earlyLeaveReason && (
+                            <p className="text-[11px] text-slate-500 max-w-[200px] truncate" title={rec.earlyLeaveReason}>
+                              Reason: {rec.earlyLeaveReason}
+                            </p>
+                          )}
+                        </div>
                       )}
                       {rec.earlyLeaveStatus === "pending" && canManageAttendance && (
                         <div className="mt-1.5 flex items-center gap-1.5">

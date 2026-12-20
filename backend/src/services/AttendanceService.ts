@@ -145,9 +145,14 @@ class AttendanceService {
             settings?.minimumWorkingMinutes ??
             Math.max(60, Math.round(shiftDuration * 0.85));
 
+        const rawHalfDay = Math.max(30, Math.round(shiftDuration * 0.5));
+        const fallbackHalfDay =
+            minimumWorkingMinutes > 30 && rawHalfDay >= minimumWorkingMinutes
+                ? Math.max(30, Math.round(minimumWorkingMinutes * 0.5))
+                : Math.min(rawHalfDay, minimumWorkingMinutes);
+
         const halfDayMinimumMinutes =
-            shiftDoc?.halfDayMinimumMinutes ??
-            Math.max(30, Math.round(shiftDuration * 0.5));
+            shiftDoc?.halfDayMinimumMinutes ?? fallbackHalfDay;
 
         return {
             shiftId: shiftDoc?._id ?? null,
@@ -196,8 +201,12 @@ class AttendanceService {
         const shiftStart = tzInstant(offset, wall.year, wall.month, wall.day, startMinutes);
         let officeEnd = tzInstant(offset, wall.year, wall.month, wall.day, endMinutes);
 
-        if (overnight && checkInTime.getTime() >= shiftStart.getTime()) {
-            officeEnd = new Date(officeEnd.getTime() + 24 * 60 * 60 * 1000);
+        if (overnight) {
+            if (endMinutes === 0) {
+                officeEnd = tzInstant(offset, wall.year, wall.month, wall.day, 24 * 60);
+            } else if (checkInTime.getTime() >= shiftStart.getTime() - 2 * 60 * 60 * 1000) {
+                officeEnd = new Date(officeEnd.getTime() + 24 * 60 * 60 * 1000);
+            }
         }
 
         if (checkInTime.getTime() > officeEnd.getTime()) {
@@ -392,6 +401,13 @@ class AttendanceService {
             if (!(existing as any).shift && shiftCfg.shiftId) {
                 (existing as any).shift = shiftCfg.shiftId;
             }
+            if (existing.status === "absent") {
+                existing.status = (await this.evaluateCheckInStatus(new Date(existing.checkIn.time), employee)) as any;
+            }
+            if ((existing as any).earlyLeaveStatus !== "approved") {
+                (existing as any).earlyLeaveStatus = "none";
+                (existing as any).earlyLeaveReason = "";
+            }
             await existing.save();
             return existing;
         }
@@ -503,6 +519,8 @@ class AttendanceService {
             if (cleanReason) {
                 (record as any).earlyLeaveReason = cleanReason;
                 (record as any).earlyLeaveStatus = "pending";
+            } else if ((record as any).earlyLeaveStatus !== "pending") {
+                (record as any).earlyLeaveStatus = "none";
             }
         }
 
@@ -516,18 +534,29 @@ class AttendanceService {
         if ((record as any).earlyLeaveStatus === "pending" && (record as any).earlyLeaveReason) {
             try {
                 const admins = await UserModel.find({
-                    role: { $in: ["super_admin", "hr_admin", "manager"] },
-                    isActive: true,
+                    role: { $in: ["super_admin", "hr_admin"] },
+                    status: "active",
                 }).select("_id").lean();
+
+                const recipientIds = new Set<string>(admins.map((u: any) => u._id.toString()));
+                if (employee.manager) {
+                    const mgrUser = await UserModel.findOne({
+                        employee: employee.manager,
+                        status: "active",
+                    }).select("_id").lean();
+                    if (mgrUser?._id) {
+                        recipientIds.add(mgrUser._id.toString());
+                    }
+                }
 
                 const empName = employee.name || "Employee";
                 await Promise.all(
-                    admins.map((u: any) =>
+                    Array.from(recipientIds).map((uid) =>
                         NotificationService.createNotification(
-                            u._id.toString(),
+                            uid,
                             "Early Check-Out Reason Submitted",
                             `${empName} checked out early (${workingMinutes} mins worked) with reason: "${(record as any).earlyLeaveReason}". Review in Attendance.`,
-                            "attendance_correction",
+                            "early_checkout",
                         ),
                     ),
                 );
@@ -547,7 +576,7 @@ class AttendanceService {
 
     // printed branch QR + GPS geofence scan (10 min cooldown prevents accidental double-scan check-out)
     static async qrScanAttendance(userId: string | undefined, payload: any) {
-        const { qrToken, latitude, longitude, accuracy } = payload;
+        const { qrToken, latitude, longitude, accuracy, reason } = payload;
 
         const { employee } = await this.getEmployeeByUserId(userId);
 
@@ -614,7 +643,7 @@ class AttendanceService {
             };
         }
 
-        const record = await this.checkOut(userId, { latitude, longitude, accuracy });
+        const record = await this.checkOut(userId, { latitude, longitude, accuracy, reason });
         return { action: "check_out" as const, branchName: scannedBranch.name, record };
     }
 
@@ -678,7 +707,7 @@ class AttendanceService {
                     decision === "approved"
                         ? "Your early check-out reason was approved and your attendance was updated to Half Day."
                         : "Your early check-out reason was rejected and your attendance remains Absent.",
-                    "attendance_correction",
+                    "early_checkout",
                 );
             }
         } catch {
@@ -867,13 +896,15 @@ class AttendanceService {
             .find(query)
             .populate({
                 path: "employee",
-                select: "name employeeId email department designation",
+                select: "name employeeId email department designation shift",
                 populate: [
                     { path: "department", select: "name code" },
                     { path: "designation", select: "name" },
+                    { path: "shift", select: "name startTime endTime" },
                 ],
             })
             .populate("branch", "name code")
+            .populate("shift", "name startTime endTime")
             .sort({ date: -1 })
             .limit(200)
             .lean();
@@ -913,9 +944,14 @@ class AttendanceService {
 
         const presentToday = attendanceRecords.filter((r: any) => ["present", "late", "half_day"].includes(r.status)).length;
         const lateToday = attendanceRecords.filter((r: any) => r.status === "late").length;
-        const currentlyWorking = attendanceRecords.filter(
-            (r: any) => r.checkIn?.time && !r.checkOut?.time && ["present", "late"].includes(r.status),
-        ).length;
+        const currentlyWorking = attendanceRecords.filter((r: any) => {
+            const sessions = Array.isArray(r.sessions) ? r.sessions : [];
+            const isOpen =
+                sessions.length > 0
+                    ? sessions.some((s: any) => s?.checkIn?.time && !s?.checkOut?.time)
+                    : !!(r.checkIn?.time && !r.checkOut?.time);
+            return isOpen && ["present", "late"].includes(r.status);
+        }).length;
 
         return {
             totalEmployees,

@@ -11,6 +11,7 @@ import {
   Phone,
   Mail,
   Calendar,
+  Clock,
   User,
   ChevronLeft,
   ChevronRight,
@@ -585,6 +586,7 @@ function ViewEmployeeProfile({ employee, onClose }: { employee: IEmployeeData; o
             <ProfileRow icon={User} label="Designation" value={employee.designation?.name || "Not assigned"} />
             <ProfileRow icon={User} label="Manager" value={employee.manager?.name || "Not assigned"} />
             <ProfileRow icon={MapPin} label="Branch" value={employee.branch?.name || "Not assigned"} />
+            <ProfileRow icon={Clock} label="Work Shift" value={employee.shift ? `${employee.shift.name} (${employee.shift.startTime} - ${employee.shift.endTime})` : "Default Company Hours"} />
             <ProfileRow icon={User} label="Gender" value={employee.gender ? employee.gender.charAt(0).toUpperCase() + employee.gender.slice(1) : "Not set"} />
             <ProfileRow icon={Calendar} label="Joining Date" value={employee.joiningDate ? formatDate(parseLocalDate(employee.joiningDate), calPref) : "-"} />
           </div>

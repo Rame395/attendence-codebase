@@ -173,6 +173,9 @@ class EmployeeService {
 
   static async updateEmployee(id: string, data: any) {
     const sanitized = this.stripEmpty(data);
+    if ("shift" in data && !data.shift) {
+      sanitized.shift = null;
+    }
     let claimedNewPhone: string | null = null;
     let oldPhone = "";
 
@@ -203,7 +206,8 @@ class EmployeeService {
           .populate("department", "name code")
           .populate("designation", "name")
           .populate("branch", "name code")
-          .populate("manager", "name employeeId");
+          .populate("manager", "name employeeId")
+          .populate("shift", "name startTime endTime lateGracePeriodMinutes minimumWorkingMinutes halfDayMinimumMinutes");
 
       if (claimedNewPhone && oldPhone) {
         await PhoneDirectoryService.releasePhone(oldPhone);

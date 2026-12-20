@@ -140,6 +140,10 @@ class UserController {
                   path: "manager",
                   select: "name employeeId",
                 },
+                {
+                  path: "shift",
+                  select: "name startTime endTime",
+                },
               ],
             })
             .sort({ createdAt: -1 })
