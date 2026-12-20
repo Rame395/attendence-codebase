@@ -142,7 +142,7 @@ export default function Settings() {
       setShiftModalOpen(false);
       fetchShifts();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Failed to save shift");
+      toast.error(err?.message || err?.response?.data?.message || "Failed to save shift");
     } finally {
       setSavingShift(false);
     }
@@ -157,7 +157,7 @@ export default function Settings() {
       toast.success("Shift deleted");
       fetchShifts();
     } catch (err: any) {
-      toast.error(err?.response?.data?.message || "Failed to delete shift");
+      toast.error(err?.message || err?.response?.data?.message || "Failed to delete shift");
     }
   };
 

@@ -24,6 +24,7 @@ import EventModel from "../model/EventModel.js";
 import NotificationModel from "../model/NotificationModel.js";
 import AuditLogModel from "../model/AuditLogModel.js";
 import CompanySettingModel from "../model/CompanySettingModel.js";
+import ShiftModel from "../model/ShiftModel.js";
 import { getVerifiedAuth } from "../utils/requestAuth.js";
 
 // multi-company db routing - proxy bata auto-resolve
@@ -46,6 +47,7 @@ const TENANT_MODEL_DEFS = [
   NotificationModel,
   AuditLogModel,
   CompanySettingModel,
+  ShiftModel,
 ] as unknown as Array<{ modelName: string; schema: mongoose.Schema }>;
 
 const centralModels: Record<string, any> = {};

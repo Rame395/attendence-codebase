@@ -1,4 +1,5 @@
 import type { Request, Response, NextFunction } from "express";
+import mongoose from "mongoose";
 import ShiftModel from "../model/ShiftModel.js";
 import EmployeeModel from "../model/EmployeeModel.js";
 import AuditLogService from "../services/AuditLogService.js";
@@ -35,6 +36,9 @@ class ShiftController {
       const halfDayMinimumMinutes =
         req.body.halfDayMinimumMinutes ?? Math.max(30, Math.round(duration * 0.5));
 
+      const rawUserId = req.loggedInUser?._id?.toString();
+      const actorId = rawUserId && mongoose.isObjectIdOrHexString(rawUserId) ? rawUserId : null;
+
       const created = await ShiftModel.create({
         name: name.trim(),
         startTime,
@@ -43,19 +47,23 @@ class ShiftController {
         minimumWorkingMinutes,
         halfDayMinimumMinutes,
         isActive: req.body.isActive ?? true,
-        createdBy: req.loggedInUser?._id ?? null,
+        createdBy: actorId,
       });
 
-      await AuditLogService.logAction(
-        req.loggedInUser?._id?.toString(),
-        "Shift Created",
-        "settings",
-        {
-          targetId: (created as any)?._id?.toString(),
-          newData: { name: created.name, startTime, endTime, minimumWorkingMinutes, halfDayMinimumMinutes },
-          ipAddress: req.ip,
-        },
-      );
+      try {
+        await AuditLogService.logAction(
+          actorId ?? undefined,
+          "Shift Created",
+          "settings",
+          {
+            targetId: (created as any)?._id?.toString(),
+            newData: { name: created.name, startTime, endTime, minimumWorkingMinutes, halfDayMinimumMinutes },
+            ipAddress: req.ip,
+          },
+        );
+      } catch {
+        // ignore audit log error
+      }
 
       res.status(201).json({
         data: created,
@@ -72,29 +80,36 @@ class ShiftController {
       const { id } = req.params;
       if (Array.isArray(id)) throw { code: 400, message: "Invalid ID" };
 
+      const rawUserId = req.loggedInUser?._id?.toString();
+      const actorId = rawUserId && mongoose.isObjectIdOrHexString(rawUserId) ? rawUserId : null;
+
       const updated = await ShiftModel.findByIdAndUpdate(
         id,
-        { ...req.body, updatedBy: req.loggedInUser?._id ?? null },
+        { ...req.body, updatedBy: actorId },
         { new: true, runValidators: true },
       );
       if (!updated) throw { code: 404, message: "Shift not found" };
 
-      await AuditLogService.logAction(
-        req.loggedInUser?._id?.toString(),
-        "Shift Updated",
-        "settings",
-        {
-          targetId: id,
-          newData: {
-            name: updated.name,
-            startTime: updated.startTime,
-            endTime: updated.endTime,
-            minimumWorkingMinutes: updated.minimumWorkingMinutes,
-            halfDayMinimumMinutes: updated.halfDayMinimumMinutes,
+      try {
+        await AuditLogService.logAction(
+          actorId ?? undefined,
+          "Shift Updated",
+          "settings",
+          {
+            targetId: id,
+            newData: {
+              name: updated.name,
+              startTime: updated.startTime,
+              endTime: updated.endTime,
+              minimumWorkingMinutes: updated.minimumWorkingMinutes,
+              halfDayMinimumMinutes: updated.halfDayMinimumMinutes,
+            },
+            ipAddress: req.ip,
           },
-          ipAddress: req.ip,
-        },
-      );
+        );
+      } catch {
+        // ignore audit log error
+      }
 
       res.json({
         data: updated,
