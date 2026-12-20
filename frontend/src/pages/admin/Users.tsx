@@ -600,7 +600,7 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
           axiosInstance.get("/departments", { params: branchId ? { branch: branchId } : {} }),
           axiosInstance.get("/designations", { params: deptId ? { department: deptId, branch: branchId || undefined } : {} }),
           axiosInstance.get("/branches"),
-          axiosInstance.get("/shifts"),
+          axiosInstance.get("/company-settings/shifts"),
         ]);
         setDepartments(deptRes.data || []);
         setDesignations(desigRes.data || []);
@@ -1026,7 +1026,7 @@ function AddUserModal({ onClose, onCreated, lockedBranch, isSuperAdmin }: { onCl
       try {
         const [branchRes, shiftRes] = await Promise.all([
           axiosInstance.get("/branches"),
-          axiosInstance.get("/shifts"),
+          axiosInstance.get("/company-settings/shifts"),
         ]);
         const branchList = (branchRes.data || []) as { _id: string; name: string }[];
         setBranches(branchList);

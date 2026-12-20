@@ -87,7 +87,7 @@ export default function Settings() {
 
   const fetchShifts = async () => {
     try {
-      const res = (await axiosInstance.get("/shifts")) as unknown as { data: IShift[] };
+      const res = (await axiosInstance.get("/company-settings/shifts")) as unknown as { data: IShift[] };
       setShifts(Array.isArray(res.data) ? res.data : []);
     } catch {
       // ignore
@@ -133,10 +133,10 @@ export default function Settings() {
     try {
       setSavingShift(true);
       if (editingShift) {
-        await axiosInstance.put(`/shifts/${editingShift._id}`, shiftForm);
+        await axiosInstance.put(`/company-settings/shifts/${editingShift._id}`, shiftForm);
         toast.success("Shift updated");
       } else {
-        await axiosInstance.post("/shifts", shiftForm);
+        await axiosInstance.post("/company-settings/shifts", shiftForm);
         toast.success("Shift created");
       }
       setShiftModalOpen(false);
@@ -153,7 +153,7 @@ export default function Settings() {
       return;
     }
     try {
-      await axiosInstance.delete(`/shifts/${shift._id}`);
+      await axiosInstance.delete(`/company-settings/shifts/${shift._id}`);
       toast.success("Shift deleted");
       fetchShifts();
     } catch (err: any) {

@@ -56,6 +56,7 @@ mainRouter.use("/events", eventRouter);
 mainRouter.use("/calendar-types", calendarTypeRouter);
 mainRouter.use("/salaries", salaryRouter);
 mainRouter.use("/shifts", shiftRouter);
+mainRouter.use("/company-settings/shifts", shiftRouter);
 mainRouter.use("/corrections", correctionRouter);
 mainRouter.use("/notifications", notificationRouter);
 mainRouter.use("/audit-logs", auditLogRouter);

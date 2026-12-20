@@ -754,7 +754,7 @@ function CreateEmployeeModal({
         const [branchRes, empRes, shiftRes] = await Promise.all([
           axiosInstance.get("/branches"),
           axiosInstance.get("/employees", { params: { managersOnly: true } }),
-          axiosInstance.get("/shifts"),
+          axiosInstance.get("/company-settings/shifts"),
         ]);
         const branchList = (branchRes.data || []) as { _id: string; name: string }[];
         setBranches(branchList);
@@ -1111,7 +1111,7 @@ function EditEmployeeModal({ employee, onClose, onUpdated, lockedBranch, manager
           axiosInstance.get("/designations", { params: deptId ? { department: deptId, branch: branchId || undefined } : {} }),
           axiosInstance.get("/branches"),
           axiosInstance.get("/employees", { params: { managersOnly: true } }),
-          axiosInstance.get("/shifts"),
+          axiosInstance.get("/company-settings/shifts"),
         ]);
         setDepartments(deptRes.data || []);
         setDesignations(desigRes.data || []);
