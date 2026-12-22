@@ -7,7 +7,7 @@ import { useAppSelector } from "../../lib/hooks/redux";
 import { useTodayHoliday } from "../../lib/hooks/useTodayHoliday";
 import { useQrAttendance } from "../../lib/hooks/useQrAttendance";
 import { formatTime } from "../../lib/nepali-date";
-import LocationConfirmDialog, { EarlyCheckoutReasonModal } from "./LocationConfirmDialog";
+import LocationConfirmDialog, { EarlyCheckoutReasonModal, QrUrlConfirmModal } from "./LocationConfirmDialog";
 import QrScannerModal from "./QrScannerModal";
 
 interface ITodayStatus {
@@ -129,8 +129,12 @@ export default function MyCheckInCard() {
     earlyReasonModalOpen,
     submitEarlyQrCheckout,
     cancelEarlyQrCheckout,
+    pendingQrConfirm,
+    confirmPendingQr,
+    cancelPendingQr,
   } = useQrAttendance({
     enabled: canUseQr,
+    statusLoaded: !loading,
     earlyCheckoutInfo: status.shiftConfig
       ? {
           hasOpenSession,
@@ -270,6 +274,13 @@ export default function MyCheckInCard() {
             submitting={qrSubmitting}
             onSubmit={(reason) => void submitEarlyQrCheckout(reason)}
             onCancel={cancelEarlyQrCheckout}
+          />
+          <QrUrlConfirmModal
+            open={Boolean(pendingQrConfirm)}
+            mode={pendingQrConfirm?.mode || "check_in"}
+            submitting={qrSubmitting}
+            onConfirm={() => void confirmPendingQr()}
+            onCancel={cancelPendingQr}
           />
         </>
       )}

@@ -15,6 +15,8 @@ interface EarlyCheckoutInfo {
 interface UseQrAttendanceOptions {
   /** Whether the current user role is allowed to mark attendance via QR scan (employee / manager). */
   enabled?: boolean;
+  /** Wait until today's status is fetched before handling URL `?qr=` params. */
+  statusLoaded?: boolean;
   /** Optional shift & worked-time context to prompt for early check-out reason before submitting QR check-out. */
   earlyCheckoutInfo?: EarlyCheckoutInfo | null;
   /** Callback to refresh attendance status after a successful QR check-in/out. */
@@ -25,12 +27,21 @@ interface UseQrAttendanceOptions {
  * Shared hook for QR + GPS attendance on Employee and Manager dashboards.
  * Handles both native camera URL scans (`?qr=<token>`) and in-app QrScannerModal scans.
  */
-export function useQrAttendance({ enabled = true, earlyCheckoutInfo, onSuccess }: UseQrAttendanceOptions) {
+export function useQrAttendance({
+  enabled = true,
+  statusLoaded = true,
+  earlyCheckoutInfo,
+  onSuccess,
+}: UseQrAttendanceOptions) {
   const [searchParams, setSearchParams] = useSearchParams();
   const gps = useGps();
   const [scannerOpen, setScannerOpen] = useState(false);
   const [qrSubmitting, setQrSubmitting] = useState(false);
   const [pendingEarlyQrToken, setPendingEarlyQrToken] = useState<string | null>(null);
+  const [pendingQrConfirm, setPendingQrConfirm] = useState<{
+    token: string;
+    mode: "check_in" | "check_out";
+  } | null>(null);
   const handledTokenRef = useRef<string | null>(null);
   const earlyInfoRef = useRef<EarlyCheckoutInfo | null | undefined>(earlyCheckoutInfo);
   earlyInfoRef.current = earlyCheckoutInfo;
@@ -80,13 +91,21 @@ export function useQrAttendance({ enabled = true, earlyCheckoutInfo, onSuccess }
   );
 
   const submitQrScan = useCallback(
-    async (qrToken: string) => {
+    async (qrToken: string, requireConfirm = false) => {
       const token = qrToken.trim();
       if (!token || qrSubmitting) return;
 
       const info = earlyInfoRef.current;
       if (info?.hasOpenSession && info.projectedMinutes < info.halfDayMinimumMinutes) {
         setPendingEarlyQrToken(token);
+        return;
+      }
+
+      if (requireConfirm) {
+        setPendingQrConfirm({
+          token,
+          mode: info?.hasOpenSession ? "check_out" : "check_in",
+        });
         return;
       }
 
@@ -109,9 +128,20 @@ export function useQrAttendance({ enabled = true, earlyCheckoutInfo, onSuccess }
     setPendingEarlyQrToken(null);
   }, []);
 
-  // Auto-trigger when opened via native phone camera link `/scan?qr=...`
+  const confirmPendingQr = useCallback(async () => {
+    const pending = pendingQrConfirm;
+    setPendingQrConfirm(null);
+    if (!pending) return;
+    await executeQrScan(pending.token);
+  }, [executeQrScan, pendingQrConfirm]);
+
+  const cancelPendingQr = useCallback(() => {
+    setPendingQrConfirm(null);
+  }, []);
+
+  // Require confirmation when opened via `/scan?qr=...` URL so reopening a stale tab never silently checks out
   useEffect(() => {
-    if (!enabled) return;
+    if (!enabled || !statusLoaded) return;
     const qrToken = (searchParams.get("qr") || "").trim();
     if (!qrToken || handledTokenRef.current === qrToken) return;
 
@@ -120,13 +150,13 @@ export function useQrAttendance({ enabled = true, earlyCheckoutInfo, onSuccess }
     next.delete("qr");
     setSearchParams(next, { replace: true });
 
-    void submitQrScan(qrToken);
-  }, [enabled, searchParams, setSearchParams, submitQrScan]);
+    void submitQrScan(qrToken, true);
+  }, [enabled, statusLoaded, searchParams, setSearchParams, submitQrScan]);
 
   const handleQrScanned = useCallback(
     (qrToken: string) => {
       setScannerOpen(false);
-      void submitQrScan(qrToken);
+      void submitQrScan(qrToken, false);
     },
     [submitQrScan],
   );
@@ -139,5 +169,8 @@ export function useQrAttendance({ enabled = true, earlyCheckoutInfo, onSuccess }
     earlyReasonModalOpen: Boolean(pendingEarlyQrToken),
     submitEarlyQrCheckout,
     cancelEarlyQrCheckout,
+    pendingQrConfirm,
+    confirmPendingQr,
+    cancelPendingQr,
   };
 }

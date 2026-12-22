@@ -33,6 +33,8 @@ export default function QrScannerModal({ open, onClose, onScanned }: QrScannerMo
   const [error, setError] = useState<string>("");
   const [starting, setStarting] = useState(false);
   const handledRef = useRef(false);
+  const onScannedRef = useRef(onScanned);
+  onScannedRef.current = onScanned;
 
   useEffect(() => {
     if (!open) {
@@ -41,10 +43,13 @@ export default function QrScannerModal({ open, onClose, onScanned }: QrScannerMo
       return;
     }
 
+    if (!document.getElementById(readerId)) return;
+
     let cancelled = false;
-    const scanner = new Html5Qrcode(readerId);
+    let scanner: Html5Qrcode | null = null;
 
     const stopScanner = async () => {
+      if (!scanner) return;
       try {
         if (scanner.isScanning) {
           await scanner.stop();
@@ -63,6 +68,7 @@ export default function QrScannerModal({ open, onClose, onScanned }: QrScannerMo
       try {
         setStarting(true);
         setError("");
+        scanner = new Html5Qrcode(readerId);
         await scanner.start(
           { facingMode: "environment" },
           { fps: 10, qrbox: { width: 240, height: 240 } },
@@ -72,7 +78,7 @@ export default function QrScannerModal({ open, onClose, onScanned }: QrScannerMo
             if (!token || token.length < 8) return;
             handledRef.current = true;
             await stopScanner();
-            onScanned(token);
+            onScannedRef.current(token);
           },
           () => {
             // ignore per-frame scan misses
@@ -96,7 +102,7 @@ export default function QrScannerModal({ open, onClose, onScanned }: QrScannerMo
       cancelled = true;
       void stopScanner();
     };
-  }, [open, readerId, onScanned]);
+  }, [open, readerId]);
 
   if (!open) return null;
 
@@ -138,22 +144,21 @@ export default function QrScannerModal({ open, onClose, onScanned }: QrScannerMo
         </div>
 
         <div className="p-5 space-y-4">
-          {error ? (
+          {error && (
             <div className="rounded-xl border border-red-200 bg-red-50 p-4 text-center space-y-2">
               <AlertTriangle size={22} className="text-red-500 mx-auto" />
               <p className="text-xs text-red-700 leading-relaxed">{error}</p>
             </div>
-          ) : (
-            <div className="relative rounded-xl overflow-hidden bg-slate-950 min-h-[260px] flex items-center justify-center">
-              <div id={readerId} className="w-full" />
-              {starting && (
-                <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white text-xs bg-slate-950/80">
-                  <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
-                  Starting camera...
-                </div>
-              )}
-            </div>
           )}
+          <div className={error ? "hidden" : "relative rounded-xl overflow-hidden bg-slate-950 min-h-[260px] flex items-center justify-center"}>
+            <div id={readerId} className="w-full" />
+            {starting && !error && (
+              <div className="absolute inset-0 flex flex-col items-center justify-center gap-2 text-white text-xs bg-slate-950/80">
+                <div className="w-5 h-5 border-2 border-white border-t-transparent rounded-full animate-spin" />
+                Starting camera...
+              </div>
+            )}
+          </div>
 
           <p className="text-[11px] text-slate-400 text-center">
             Your GPS location will be verified automatically after scanning.

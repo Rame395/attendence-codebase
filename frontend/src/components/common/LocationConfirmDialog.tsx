@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { MapPin, AlertTriangle, RefreshCw, CheckCircle2, X } from "lucide-react";
+import { MapPin, AlertTriangle, RefreshCw, CheckCircle2, QrCode, X } from "lucide-react";
 import { useGps } from "../../lib/hooks/useGps";
 
 interface ILocationConfirmDialogProps {
@@ -321,6 +321,59 @@ export function EarlyCheckoutReasonModal({
               className="flex-1 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover disabled:opacity-50"
             >
               {submitting ? "Submitting..." : "Confirm QR Out"}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+interface IQrUrlConfirmModalProps {
+  open: boolean;
+  mode: "check_in" | "check_out";
+  submitting?: boolean;
+  onConfirm: () => void;
+  onCancel: () => void;
+}
+
+export function QrUrlConfirmModal({ open, mode, submitting, onConfirm, onCancel }: IQrUrlConfirmModalProps) {
+  if (!open) return null;
+  const isCheckOut = mode === "check_out";
+  return (
+    <div className="fixed inset-0 z-[9999] flex items-center justify-center p-4">
+      <div className="absolute inset-0 bg-black/40 backdrop-blur-sm" onClick={onCancel} />
+      <div className="relative z-10 w-full max-w-sm rounded-2xl bg-white shadow-2xl border border-border overflow-hidden">
+        <div className="flex items-center justify-between px-5 pt-5 pb-3">
+          <h3 className="text-base font-bold text-slate-900 flex items-center gap-2">
+            <QrCode size={18} className="text-primary" />
+            {isCheckOut ? "Confirm QR Check-Out" : "Confirm QR Check-In"}
+          </h3>
+          <button type="button" onClick={onCancel} aria-label="Cancel QR attendance" className="p-1 rounded-lg hover:bg-slate-100 text-slate-400">
+            <X size={18} />
+          </button>
+        </div>
+        <div className="px-5 pb-5 space-y-4">
+          <p className="text-sm text-slate-600">
+            {isCheckOut
+              ? "Branch QR detected. Do you want to check out now using your GPS location?"
+              : "Branch QR detected. Do you want to check in now using your GPS location?"}
+          </p>
+          <div className="flex gap-2.5">
+            <button
+              type="button"
+              onClick={onCancel}
+              className="flex-1 px-4 py-2.5 rounded-xl border border-slate-200 text-xs font-semibold text-slate-600 hover:bg-slate-50"
+            >
+              Cancel
+            </button>
+            <button
+              type="button"
+              disabled={submitting}
+              onClick={onConfirm}
+              className="flex-1 px-4 py-2.5 rounded-xl bg-primary text-white text-xs font-bold hover:bg-primary-hover disabled:opacity-50"
+            >
+              {submitting ? "Submitting..." : isCheckOut ? "Confirm Check-Out" : "Confirm Check-In"}
             </button>
           </div>
         </div>

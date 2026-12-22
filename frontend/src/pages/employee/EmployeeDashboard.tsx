@@ -21,7 +21,7 @@ import { formatDateDual, formatWorkingMinutes, formatTime } from "../../lib/nepa
 import { useCalendarPreference } from "../../lib/hooks/useCalendarPreference";
 import PWAInstallBanner from "../../components/pwa/PWAInstallBanner";
 import Avatar from "../../components/common/Avatar";
-import LocationConfirmDialog, { EarlyCheckoutReasonModal } from "../../components/common/LocationConfirmDialog";
+import LocationConfirmDialog, { EarlyCheckoutReasonModal, QrUrlConfirmModal } from "../../components/common/LocationConfirmDialog";
 import QrScannerModal from "../../components/common/QrScannerModal";
 
 interface ISessionEntry {
@@ -215,8 +215,12 @@ export default function EmployeeDashboard() {
     earlyReasonModalOpen,
     submitEarlyQrCheckout,
     cancelEarlyQrCheckout,
+    pendingQrConfirm,
+    confirmPendingQr,
+    cancelPendingQr,
   } = useQrAttendance({
     enabled: true,
+    statusLoaded: !loading,
     earlyCheckoutInfo: status.shiftConfig
       ? {
           hasOpenSession,
@@ -544,6 +548,14 @@ export default function EmployeeDashboard() {
         submitting={qrSubmitting}
         onSubmit={(reason) => void submitEarlyQrCheckout(reason)}
         onCancel={cancelEarlyQrCheckout}
+      />
+
+      <QrUrlConfirmModal
+        open={Boolean(pendingQrConfirm)}
+        mode={pendingQrConfirm?.mode || "check_in"}
+        submitting={qrSubmitting}
+        onConfirm={() => void confirmPendingQr()}
+        onCancel={cancelPendingQr}
       />
 
       <QrScannerModal
