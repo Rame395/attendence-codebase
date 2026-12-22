@@ -405,6 +405,13 @@ class AuthService {
         branchDoc._id.toString();
     }
 
+    // Purano soft-deleted employee ko phone/email/ID block nagarne
+    await EmployeeService.releaseSoftDeletedConflicts({
+      phone: data.phone,
+      email: data.email,
+      employeeId: data.employeeId,
+    });
+
     // Create employee + user (fail bhaye claim rollback)
     const targetDb = currentDbName() || CENTRAL_DB_NAME;
     const newUserId = linkingExistingUser ? existingUser._id : new mongoose.Types.ObjectId();

@@ -523,13 +523,9 @@ class UserController {
         throw { code: 403, message: "Cannot delete super admin" };
       }
 
-      // linked employee soft delete (history/report safe)
+      // linked employee soft delete (history/report safe + phone/email/ID free)
       if (user.employee) {
-        await EmployeeModel.findByIdAndUpdate(user.employee, {
-          isDeleted: true,
-          deletedAt: new Date(),
-          status: "inactive",
-        });
+        await EmployeeService.softDeleteEmployee(user.employee.toString());
       }
 
       await UserModel.findByIdAndDelete(id);

@@ -131,8 +131,79 @@ class EmployeeService {
       .populate("shift", "name startTime endTime lateGracePeriodMinutes minimumWorkingMinutes halfDayMinimumMinutes");
   }
 
+  static async releaseSoftDeletedConflicts(opts: {
+    phone?: string | null;
+    email?: string | null;
+    employeeId?: string | null;
+  }) {
+    const cleanPhone = opts.phone ? PhoneDirectoryService.normalize(String(opts.phone)) : "";
+    const cleanEmail = opts.email ? String(opts.email).toLowerCase().trim() : "";
+    const cleanEmpId = opts.employeeId ? String(opts.employeeId).toUpperCase().trim() : "";
+
+    const orConditions: Record<string, unknown>[] = [];
+    if (cleanPhone) orConditions.push({ phone: cleanPhone });
+    if (cleanEmail) orConditions.push({ email: cleanEmail });
+    if (cleanEmpId) orConditions.push({ employeeId: cleanEmpId });
+
+    if (orConditions.length > 0) {
+      const staleEmployees: any[] = await EmployeeModel.find({
+        isDeleted: true,
+        $or: orConditions,
+      });
+
+      for (const stale of staleEmployees) {
+        const suffix = `__del_${Date.now()}_${String(stale._id).slice(-4)}`;
+        const oldPhone = stale.phone;
+        const oldEmail = stale.email;
+
+        if (stale.phone && !/__del_/i.test(String(stale.phone))) {
+          stale.phone = `${stale.phone}${suffix}`;
+        }
+        if (stale.employeeId && !/__del_/i.test(String(stale.employeeId))) {
+          stale.employeeId = `${stale.employeeId}${suffix}`;
+        }
+
+        const activeEmailUser = oldEmail
+          ? await UserModel.findOne({ email: String(oldEmail).toLowerCase().trim() })
+              .select("_id")
+              .lean()
+          : null;
+        if (stale.email && !/__del_/i.test(String(stale.email)) && !activeEmailUser) {
+          stale.email = `${stale.email}${suffix}`;
+        }
+
+        await stale.save();
+
+        if (oldPhone) await PhoneDirectoryService.releasePhone(oldPhone);
+        if (oldEmail && !activeEmailUser) await UserDirectoryService.releaseEmail(oldEmail);
+      }
+    }
+
+    if (cleanPhone) {
+      const phoneEntry: any = await PhoneDirectoryService.findByPhone(cleanPhone);
+      const db = currentDbName() || CENTRAL_DB_NAME;
+      if (phoneEntry && phoneEntry.dbName === db) {
+        const empDoc: any = phoneEntry.employeeId
+          ? await EmployeeModel.findById(phoneEntry.employeeId).select("isDeleted").lean().catch(() => null)
+          : null;
+        const userDoc: any = phoneEntry.userId
+          ? await UserModel.findById(phoneEntry.userId).select("_id").lean().catch(() => null)
+          : null;
+        if ((!empDoc || empDoc.isDeleted === true) && !userDoc) {
+          await PhoneDirectoryService.releasePhone(cleanPhone);
+        }
+      }
+    }
+  }
+
   static async createEmployee(data: any) {
     const sanitized = this.stripEmpty(data);
+
+    await this.releaseSoftDeletedConflicts({
+      phone: sanitized.phone,
+      email: sanitized.email,
+      employeeId: sanitized.employeeId,
+    });
 
     // email global free chha ki chhaina - directory check (login account bina ko employee path)
     if (sanitized.email) {
@@ -222,17 +293,34 @@ class EmployeeService {
     }
   }
 
-  // soft delete - record hide garne (history/reports ko lagi surakshit rakhne)
-  static async softDeleteEmployee(id: string) {
-    return await EmployeeModel.findByIdAndUpdate(
-      id,
-      {
-        isDeleted: true,
-        deletedAt: new Date(),
-        status: "inactive",
-      },
-      { new: true },
-    );
+  // soft delete - record hide garne (history/reports ko lagi surakshit rakhne), tar phone/email/employeeId free garne
+  static async softDeleteEmployee(id: string, opts: { keepEmail?: boolean } = {}) {
+    const existing: any = await EmployeeModel.findById(id);
+    if (!existing) return null;
+
+    const oldPhone = existing.phone;
+    const oldEmail = existing.email;
+    const suffix = `__del_${Date.now()}_${String(existing._id).slice(-4)}`;
+
+    if (existing.phone && !/__del_/i.test(String(existing.phone))) {
+      existing.phone = `${existing.phone}${suffix}`;
+    }
+    if (existing.employeeId && !/__del_/i.test(String(existing.employeeId))) {
+      existing.employeeId = `${existing.employeeId}${suffix}`;
+    }
+    if (!opts.keepEmail && existing.email && !/__del_/i.test(String(existing.email))) {
+      existing.email = `${existing.email}${suffix}`;
+    }
+
+    existing.isDeleted = true;
+    existing.deletedAt = new Date();
+    existing.status = "inactive";
+    await existing.save();
+
+    if (oldPhone) await PhoneDirectoryService.releasePhone(oldPhone);
+    if (!opts.keepEmail && oldEmail) await UserDirectoryService.releaseEmail(oldEmail);
+
+    return existing;
   }
 }
 

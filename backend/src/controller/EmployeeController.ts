@@ -465,10 +465,7 @@ res.json({
         await getRequesterBranchId(req.loggedInUser),
       );
 
-      // soft delete - history surakshit, removed employee report ma "Removed" highlight huncha
-      const employee = await EmployeeService.softDeleteEmployee(id);
-
-      // linked user account delete - login banda + email free (super_admin ko login account kahilyai delete nagarne, unlink matra garne)
+      // linked user account khojne - super_admin le share gareko email bhaye email keep garne
       const foundUsers = await UserModel.find({ employee: id }).select("_id role").lean();
       const deletableUserIds: mongoose.Types.ObjectId[] = foundUsers
         .filter((u: any) => u.role !== "super_admin")
@@ -476,6 +473,11 @@ res.json({
       const superAdminUserIds: mongoose.Types.ObjectId[] = foundUsers
         .filter((u: any) => u.role === "super_admin")
         .map((u: any) => u._id);
+
+      // soft delete - history surakshit, phone/ID free (ra regular user bhaye email pani free)
+      const employee = await EmployeeService.softDeleteEmployee(id, {
+        keepEmail: superAdminUserIds.length > 0,
+      });
 
       if (superAdminUserIds.length > 0) {
         await UserModel.updateMany(
