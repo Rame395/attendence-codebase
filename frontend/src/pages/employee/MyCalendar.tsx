@@ -184,7 +184,9 @@ export default function MyCalendar() {
   const [customTypes, setCustomTypes] = useState<ICustomCalType[]>([]);
   // viewer scope (gender/branch/department) - nalagne holiday lukauna
   const [viewer, setViewer] = useState<IHolidayViewer | null>(null);
+  const [empWeeklyHolidays, setEmpWeeklyHolidays] = useState<string[] | null>(null);
   const [hasAttendance, setHasAttendance] = useState(!isSuperAdmin);
+  const effectiveWeeklyHolidays = empWeeklyHolidays ?? weeklyHolidays;
 
   const { startAD: fetchStartAD, endAD: fetchEndAD } = useMemo(() => {
     if (calPref === "bs") return bsMonthToADRange(bsYear, bsMonth);
@@ -202,6 +204,7 @@ export default function MyCalendar() {
 
       let allDays: IDayData[] = [];
       let profileMissing = false;
+      let resolvedWeekly: string[] | null = null;
 
       if (!isSuperAdmin) {
         for (const mk of monthKeys) {
@@ -209,6 +212,9 @@ export default function MyCalendar() {
           try {
             const res = await axiosInstance.get("/attendance/calendar", { params: { year: y, month: m } });
             allDays = allDays.concat(res.data?.days || []);
+            if (Array.isArray(res.data?.weeklyHolidays)) {
+              resolvedWeekly = res.data.weeklyHolidays;
+            }
           } catch (err) {
             const msg = getErrorMessage(err, "").toLowerCase();
             if (msg.includes("employee profile") || msg.includes("not found")) {
@@ -222,6 +228,7 @@ export default function MyCalendar() {
 
       if (profileMissing || isSuperAdmin) {
         setHasAttendance(false);
+        setEmpWeeklyHolidays(null);
         const fallback: IDayData[] = [];
         for (let d = new Date(fetchStartAD); d <= fetchEndAD; d.setDate(d.getDate() + 1)) {
           const dd = new Date(d);
@@ -237,13 +244,14 @@ export default function MyCalendar() {
         setDays(fallback);
       } else {
         setHasAttendance(true);
+        setEmpWeeklyHolidays(resolvedWeekly);
         setDays(allDays.filter((d) => d.date >= startStr && d.date <= endStr));
       }
 
       const [eventRes, holidayRes, typeRes, holidayViewer]: any[] = await Promise.all([
         axiosInstance.get("/events").catch(() => null),
         axiosInstance.get("/holidays").catch(() => null),
-        axiosInstance.get("/calendar-types").catch(() => null),
+        axiosInstance.get("/company-settings/calendar-types").catch(() => null),
         fetchHolidayViewer(),
       ]);
       setViewer(holidayViewer as IHolidayViewer | null);
@@ -692,10 +700,10 @@ export default function MyCalendar() {
             ))}
           </div>
         </div>
-        {weeklyHolidays.length > 0 && (
+        {effectiveWeeklyHolidays.length > 0 && (
           <div className="flex items-center flex-wrap gap-1.5">
             <p className="text-[10px] font-bold uppercase tracking-wider text-slate-400">Weekly Off</p>
-            {weeklyHolidays.map((wd) => {
+            {effectiveWeeklyHolidays.map((wd) => {
               const idx = WEEKDAYS_NAME.indexOf(wd);
               if (idx === -1) return null;
               return (

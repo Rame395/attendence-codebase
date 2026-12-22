@@ -295,6 +295,29 @@ export default function Attendance() {
     fetchAttendance();
   }, [dateFilter, employeeFilter, departmentFilter, branchFilter, designationFilter, statusFilter]);
 
+  const handleEarlyLeaveDecision = async (
+    attendanceId: string,
+    decision: "approved" | "rejected",
+    approvedStatus?: "present" | "half_day",
+  ) => {
+    try {
+      await axiosInstance.post(`/attendance/${attendanceId}/early-leave-review`, {
+        decision,
+        ...(approvedStatus ? { approvedStatus } : {}),
+      });
+      toast.success(
+        decision === "rejected"
+          ? "Early leave rejected (Absent)"
+          : approvedStatus === "present"
+            ? "Early leave approved (Full Day Present)"
+            : "Early leave approved (Half Day)",
+      );
+      fetchAttendance();
+    } catch {
+      toast.error(decision === "rejected" ? "Failed to reject early leave" : "Failed to approve early leave");
+    }
+  };
+
   // naya mark modal kholne
   const openMarkModal = () => {
     setEditingRecord(null);
@@ -676,40 +699,31 @@ export default function Attendance() {
                             </span>
                           )}
                           {rec.earlyLeaveReason && (
-                            <p className="text-[11px] text-slate-500 max-w-[200px] truncate" title={rec.earlyLeaveReason}>
+                            <p className="text-[11px] text-slate-500 max-w-[260px] whitespace-normal break-words leading-snug" title={rec.earlyLeaveReason}>
                               Reason: {rec.earlyLeaveReason}
                             </p>
                           )}
                         </div>
                       )}
                       {rec.earlyLeaveStatus === "pending" && canManageAttendance && (
-                        <div className="mt-1.5 flex items-center gap-1.5">
+                        <div className="mt-1.5 flex flex-wrap items-center gap-1.5">
                           <button
                             type="button"
-                            onClick={async () => {
-                              try {
-                                await axiosInstance.post(`/attendance/${rec._id}/early-leave-review`, { decision: "approved" });
-                                toast.success("Early leave approved (Half Day)");
-                                fetchAttendance();
-                              } catch {
-                                toast.error("Failed to approve early leave");
-                              }
-                            }}
+                            onClick={() => void handleEarlyLeaveDecision(rec._id, "approved", "present")}
+                            className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 text-[10px] font-semibold hover:bg-blue-100"
+                          >
+                            <Check size={11} /> Present
+                          </button>
+                          <button
+                            type="button"
+                            onClick={() => void handleEarlyLeaveDecision(rec._id, "approved", "half_day")}
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 text-[10px] font-semibold hover:bg-emerald-100"
                           >
                             <Check size={11} /> Half Day
                           </button>
                           <button
                             type="button"
-                            onClick={async () => {
-                              try {
-                                await axiosInstance.post(`/attendance/${rec._id}/early-leave-review`, { decision: "rejected" });
-                                toast.success("Early leave rejected (Absent)");
-                                fetchAttendance();
-                              } catch {
-                                toast.error("Failed to reject early leave");
-                              }
-                            }}
+                            onClick={() => void handleEarlyLeaveDecision(rec._id, "rejected")}
                             className="inline-flex items-center gap-1 px-2 py-0.5 rounded-md bg-red-50 text-red-700 border border-red-200 text-[10px] font-semibold hover:bg-red-100"
                           >
                             <X size={11} /> Reject

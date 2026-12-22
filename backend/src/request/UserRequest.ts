@@ -2,6 +2,7 @@ import z from "zod";
 
 // empty select "" lai undefined banaune (EmployeeRequest jastai)
 const emptyToUndef = (v: unknown) => (v === "" ? undefined : v);
+const weekDayEnum = z.enum(["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"]);
 
 export const CreateUserDTO = z.object({
   name: z
@@ -76,6 +77,8 @@ export const CreateUserDTO = z.object({
     emptyToUndef,
     z.string().optional().nullable(),
   ),
+
+  weeklyHolidays: z.array(weekDayEnum).nullable().optional(),
 
   departmentName: z
     .string()
@@ -155,4 +158,6 @@ export const UpdateUserDTO = z.object({
     emptyToUndef,
     z.string().optional().nullable(),
   ),
+
+  weeklyHolidays: z.array(weekDayEnum).nullable().optional(),
 });

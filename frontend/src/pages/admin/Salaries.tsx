@@ -102,7 +102,7 @@ export default function Salaries() {
       if (startDate) params.startDate = startDate;
       if (endDate) params.endDate = endDate;
       if (search.trim()) params.q = search.trim();
-      const res = (await axiosInstance.get("/salaries", { params })) as unknown as { data: ISalaryRecord[] };
+      const res = (await axiosInstance.get("/company-settings/salaries", { params })) as unknown as { data: ISalaryRecord[] };
       setRecords(res.data || []);
       setPage(1);
     } catch (err) {
@@ -212,10 +212,10 @@ export default function Salaries() {
     try {
       setSaving(true);
       if (editItem) {
-        await axiosInstance.put(`/salaries/${editItem._id}`, payload);
+        await axiosInstance.put(`/company-settings/salaries/${editItem._id}`, payload);
         toast.success("Salary record updated");
       } else {
-        await axiosInstance.post("/salaries", payload);
+        await axiosInstance.post("/company-settings/salaries", payload);
         toast.success("Salary logged successfully");
       }
       setShowModal(false);
@@ -231,7 +231,7 @@ export default function Salaries() {
     if (!deleteTarget) return;
     try {
       setIsDeleting(true);
-      await axiosInstance.delete(`/salaries/${deleteTarget._id}`);
+      await axiosInstance.delete(`/company-settings/salaries/${deleteTarget._id}`);
       toast.success("Salary record deleted");
       setDeleteTarget(null);
       await fetchSalaries();

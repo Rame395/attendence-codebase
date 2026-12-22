@@ -219,6 +219,7 @@ class EmployeeController {
       if (!data.designation) data.designation = null;
       if (!data.branch) data.branch = null;
       if (!data.shift) data.shift = null;
+      data.weeklyHolidays = Array.isArray(data.weeklyHolidays) ? data.weeklyHolidays : null;
       if (!data.manager) data.manager = null;
 
       // branch-scoped le aafno branch ma matra add - na diye auto-fill, arko 403
@@ -280,10 +281,14 @@ class EmployeeController {
         delete req.body.branch;
         delete req.body.department;
         delete req.body.shift;
+        delete req.body.weeklyHolidays;
         delete req.body.manager;
       }
       if (req.body && "shift" in req.body) {
         req.body.shift = req.body.shift ? String(req.body.shift).trim() : null;
+      }
+      if (req.body && "weeklyHolidays" in req.body) {
+        req.body.weeklyHolidays = Array.isArray(req.body.weeklyHolidays) ? req.body.weeklyHolidays : null;
       }
 
       const oldEmployee: any =

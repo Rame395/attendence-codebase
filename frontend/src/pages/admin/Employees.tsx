@@ -25,6 +25,7 @@ import { toast } from "sonner";
 import axiosInstance from "../../config/ApiClient";
 import GenderSelect from "../../components/common/GenderSelect";
 import EntityPicker from "../../components/common/EntityPicker";
+import WeeklyHolidayPicker from "../../components/common/WeeklyHolidayPicker";
 import { toastApiErrors } from "../../lib/apiErrors";
 import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import Avatar from "../../components/common/Avatar";
@@ -59,6 +60,7 @@ interface IEmployeeData {
   designation?: { _id: string; name: string } | null;
   branch?: { _id: string; name: string; code: string } | null;
   shift?: { _id: string; name: string; startTime: string; endTime: string } | null;
+  weeklyHolidays?: string[] | null;
   manager?: { _id: string; name: string } | null;
   gender?: "male" | "female" | "other" | null;
 }
@@ -587,6 +589,17 @@ function ViewEmployeeProfile({ employee, onClose }: { employee: IEmployeeData; o
             <ProfileRow icon={User} label="Manager" value={employee.manager?.name || "Not assigned"} />
             <ProfileRow icon={MapPin} label="Branch" value={employee.branch?.name || "Not assigned"} />
             <ProfileRow icon={Clock} label="Work Shift" value={employee.shift ? `${employee.shift.name} (${employee.shift.startTime} - ${employee.shift.endTime})` : "Default Company Hours"} />
+            <ProfileRow
+              icon={Calendar}
+              label="Weekly Holiday"
+              value={
+                Array.isArray(employee.weeklyHolidays)
+                  ? employee.weeklyHolidays.length > 0
+                    ? employee.weeklyHolidays.map((d) => d.charAt(0).toUpperCase() + d.slice(1)).join(", ")
+                    : "None (works all days)"
+                  : "Company Default"
+              }
+            />
             <ProfileRow icon={User} label="Gender" value={employee.gender ? employee.gender.charAt(0).toUpperCase() + employee.gender.slice(1) : "Not set"} />
             <ProfileRow icon={Calendar} label="Joining Date" value={employee.joiningDate ? formatDate(parseLocalDate(employee.joiningDate), calPref) : "-"} />
           </div>
@@ -608,17 +621,19 @@ function ProfileRow({ icon: Icon, label, value }: { icon: LucideIcon; label: str
   );
 }
 
-function hasEmployeeDraftContent(f: Record<string, string>): boolean {
+function hasEmployeeDraftContent(f: Record<string, unknown>): boolean {
+  const s = (k: string) => (typeof f[k] === "string" ? (f[k] as string).trim() : "");
   return Boolean(
-    f.employeeId?.trim() ||
-    f.name?.trim() ||
-    f.email?.trim() ||
-    f.phone?.trim() ||
-    f.department?.trim() ||
-    f.designation?.trim() ||
-    f.joiningDate?.trim() ||
-    f.gender?.trim() ||
-    f.manager?.trim()
+    s("employeeId") ||
+    s("name") ||
+    s("email") ||
+    s("phone") ||
+    s("department") ||
+    s("designation") ||
+    s("joiningDate") ||
+    s("gender") ||
+    s("manager") ||
+    Array.isArray(f.weeklyHolidays)
   );
 }
 
@@ -663,6 +678,7 @@ function CreateEmployeeModal({
       joiningDate: "",
       gender: "",
       shift: "",
+      weeklyHolidays: null as string[] | null,
       manager: "",
       role: "employee",
     };
@@ -731,6 +747,7 @@ function CreateEmployeeModal({
       joiningDate: "",
       gender: "",
       shift: "",
+      weeklyHolidays: null,
       manager: "",
       role: "employee",
     });
@@ -1048,6 +1065,10 @@ function CreateEmployeeModal({
               {shifts.map((s) => <option key={s._id} value={s._id}>{s.name} ({s.startTime} - {s.endTime})</option>)}
             </select>
           </div>
+          <WeeklyHolidayPicker
+            value={form.weeklyHolidays}
+            onChange={(next) => setForm({ ...form, weeklyHolidays: next })}
+          />
           {/* Manager select - employee ko lagi */}
           <div>
             <label htmlFor="create-emp-manager" className="block text-sm font-medium text-slate-700 mb-1">Reporting Manager (Optional)</label>
@@ -1090,6 +1111,7 @@ function EditEmployeeModal({ employee, onClose, onUpdated, lockedBranch, manager
     status: employee.status || "active",
     gender: employee.gender || "",
     shift: employee.shift?._id || "",
+    weeklyHolidays: Array.isArray(employee.weeklyHolidays) ? employee.weeklyHolidays : (null as string[] | null),
     manager: employee.manager?._id || "",
   });
   const [loading, setLoading] = useState(false);
@@ -1351,6 +1373,11 @@ function EditEmployeeModal({ employee, onClose, onUpdated, lockedBranch, manager
               ))}
             </select>
           </div>
+          <WeeklyHolidayPicker
+            value={form.weeklyHolidays}
+            onChange={(next) => setForm({ ...form, weeklyHolidays: next })}
+            disabled={managerMode}
+          />
           <div className="flex gap-3 pt-4">
             <button type="button" onClick={onClose} className="flex-1 px-5 py-2.5 rounded-xl border border-border text-sm text-slate-600 hover:bg-secondary/30">Cancel</button>
             <button type="submit" disabled={loading} className="flex-1 px-5 py-2.5 rounded-xl bg-primary text-white text-sm font-medium disabled:opacity-50">

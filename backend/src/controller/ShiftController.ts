@@ -145,16 +145,23 @@ class ShiftController {
       // unassign deleted shift from employees cleanly
       await EmployeeModel.updateMany({ shift: id }, { $set: { shift: null } });
 
-      await AuditLogService.logAction(
-        req.loggedInUser?._id?.toString(),
-        "Shift Deleted",
-        "settings",
-        {
-          targetId: id,
-          oldData: { name: deleted.name, startTime: deleted.startTime, endTime: deleted.endTime },
-          ipAddress: req.ip,
-        },
-      );
+      const rawUserId = req.loggedInUser?._id?.toString();
+      const actorId = rawUserId && mongoose.isObjectIdOrHexString(rawUserId) ? rawUserId : null;
+
+      try {
+        await AuditLogService.logAction(
+          actorId ?? undefined,
+          "Shift Deleted",
+          "settings",
+          {
+            targetId: id,
+            oldData: { name: deleted.name, startTime: deleted.startTime, endTime: deleted.endTime },
+            ipAddress: req.ip,
+          },
+        );
+      } catch {
+        // ignore audit log error
+      }
 
       res.json({
         data: null,

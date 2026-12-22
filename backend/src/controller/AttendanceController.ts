@@ -62,8 +62,9 @@ class AttendanceController {
         try {
             const id = String(req.params.id);
             const decision = req.body?.decision === "approved" ? "approved" : "rejected";
+            const approvedStatus = req.body?.approvedStatus === "present" ? "present" : "half_day";
             const reviewerId = req.loggedInUser?._id?.toString() || "";
-            const result = await AttendanceService.reviewEarlyLeave(id, decision, reviewerId);
+            const result = await AttendanceService.reviewEarlyLeave(id, decision, reviewerId, approvedStatus);
 
             await AuditLogService.logAction(
                 req.loggedInUser?._id?.toString(),
@@ -74,6 +75,7 @@ class AttendanceController {
                     employee: result.employee?.toString(),
                     newData: {
                         earlyLeaveStatus: decision,
+                        ...(decision === "approved" ? { approvedStatus } : {}),
                         status: result.status,
                     },
                     ipAddress: req.ip,

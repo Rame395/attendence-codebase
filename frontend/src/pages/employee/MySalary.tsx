@@ -30,7 +30,7 @@ export default function MySalary() {
     let active = true;
     (async () => {
       try {
-        const res = (await axiosInstance.get("/salaries/my")) as unknown as { data: ISalaryItem[] };
+        const res = (await axiosInstance.get("/company-settings/salaries/my")) as unknown as { data: ISalaryItem[] };
         if (active) setRecords(res.data || []);
       } catch {
         if (active) toast.error("Failed to load salary history");

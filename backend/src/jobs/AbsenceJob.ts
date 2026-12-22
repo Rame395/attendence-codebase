@@ -59,11 +59,10 @@ class AbsenceJob {
         const targetEnd = tzInstant(offset, targetWall.year, targetWall.month, targetWall.day, 1440);
 
         const settings = await CompanySettingModel.findOne().lean();
-        const weeklyHolidays: string[] = settings?.weeklyHolidays || ["saturday"];
+        const companyWeeklyHolidays: string[] = Array.isArray(settings?.weeklyHolidays)
+            ? settings.weeklyHolidays
+            : ["saturday"];
         const dayName = ["sunday", "monday", "tuesday", "wednesday", "thursday", "friday", "saturday"][new Date(Date.UTC(targetWall.year, targetWall.month, targetWall.day)).getUTCDay()];
-
-        // weekend ho ki nahi
-        if (weeklyHolidays.includes(dayName)) return { skipped: "weekend" };
 
         // holiday ho ki nahi (multi-day range match - target din ko lagi)
         const holiday = await HolidayModel.findOne({
@@ -79,12 +78,18 @@ class AbsenceJob {
             return { skipped: "holiday" };
         }
 
-        const employees = await EmployeeModel.find({ status: "active" }).select("_id branch joiningDate createdAt");
+        const employees = await EmployeeModel.find({ status: "active" }).select(
+            "_id branch joiningDate createdAt weeklyHolidays",
+        );
 
         let absentCount = 0;
         let missingCheckoutCount = 0;
 
         for (const employee of employees) {
+            const empWeeklyHolidays: string[] = Array.isArray((employee as any).weeklyHolidays)
+                ? (employee as any).weeklyHolidays
+                : companyWeeklyHolidays;
+            if (empWeeklyHolidays.includes(dayName)) continue;
             // join hunu aghiko din ko lagi kehi banaudaina - naya employee/
             // company ma false absent/leave auto na dekhau (rate 0 bata start huncha)
             const startRaw: any = (employee as any).joiningDate || (employee as any).createdAt;
@@ -132,17 +137,25 @@ class AbsenceJob {
                     });
                     absentCount++;
                 }
-            } else if (record.checkIn?.time && !record.checkOut?.time && !onLeave) {
-                // check-in garyo tara checkout birsincha -> missing_checkout
-                record.status = "missing_checkout";
-                await record.save();
-                missingCheckoutCount++;
+            } else if (!onLeave) {
+                const sessions: any[] = Array.isArray((record as any).sessions) ? (record as any).sessions : [];
+                const hasOpenSession =
+                    sessions.length > 0
+                        ? sessions.some((s: any) => s?.checkIn?.time && !s?.checkOut?.time)
+                        : !!(record.checkIn?.time && !record.checkOut?.time);
 
-                // employee lai missing checkout ko notification
-                await NotificationService.notifyMissingCheckout(
-                    employee._id.toString(),
-                    targetStart,
-                );
+                if (hasOpenSession) {
+                    // check-in garyo tara checkout birsincha (even after a break session) -> missing_checkout
+                    record.status = "missing_checkout";
+                    await record.save();
+                    missingCheckoutCount++;
+
+                    // employee lai missing checkout ko notification
+                    await NotificationService.notifyMissingCheckout(
+                        employee._id.toString(),
+                        targetStart,
+                    );
+                }
             }
         }
 

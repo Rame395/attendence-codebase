@@ -173,17 +173,60 @@ class AttendanceService {
         const graceMinutes = cfg.graceMinutes;
 
         const startMinutes = this.parseTimeToMinutes(startTime);
-        const overnight = this.parseTimeToMinutes(endTime) <= startMinutes;
+        const endMinutes = this.parseTimeToMinutes(endTime);
+        const overnight = endMinutes <= startMinutes;
         const offset = timeZoneOffsetMinutes(COMPANY_TIMEZONE, checkInTime);
         const wall = wallClockParts(checkInTime, offset);
 
         let shiftStart = tzInstant(offset, wall.year, wall.month, wall.day, startMinutes);
-        if (overnight && checkInTime.getTime() < shiftStart.getTime()) {
-            shiftStart = new Date(shiftStart.getTime() - 24 * 60 * 60 * 1000);
+        if (overnight && endMinutes > 0) {
+            const morningEnd = tzInstant(offset, wall.year, wall.month, wall.day, endMinutes);
+            if (checkInTime.getTime() <= morningEnd.getTime() + 2 * 60 * 60 * 1000) {
+                shiftStart = new Date(shiftStart.getTime() - 24 * 60 * 60 * 1000);
+            }
         }
 
         const graceEnd = shiftStart.getTime() + graceMinutes * 60000;
         return checkInTime.getTime() > graceEnd ? "late" : "present";
+    }
+
+    static async findRecordForActiveShift(
+        employeeId: any,
+        shiftCfg: { startTime: string; endTime: string },
+        start: Date,
+        end: Date,
+        now = new Date(),
+        opts: { lean?: boolean; populateBranch?: boolean } = {},
+    ) {
+        let q: any = AttendanceModel.findOne({
+            employee: employeeId,
+            date: { $gte: start, $lte: end },
+        });
+        if (opts.populateBranch) q = q.populate("branch", "name latitude longitude geofenceRadius");
+        if (opts.lean) q = q.lean();
+        const todayRec = await q;
+        if (todayRec) return todayRec;
+
+        const startMin = this.parseTimeToMinutes(shiftCfg.startTime);
+        const endMin = this.parseTimeToMinutes(shiftCfg.endTime);
+        if (endMin > 0 && endMin <= startMin) {
+            const offset = timeZoneOffsetMinutes(COMPANY_TIMEZONE, now);
+            const wall = wallClockParts(now, offset);
+            const nowMins = wall.minutesOfDay;
+            if (nowMins < endMin + 120) {
+                const yStart = new Date(new Date(start).getTime() - 24 * 60 * 60 * 1000);
+                const yEnd = new Date(new Date(end).getTime() - 24 * 60 * 60 * 1000);
+                let yq: any = AttendanceModel.findOne({
+                    employee: employeeId,
+                    date: { $gte: yStart, $lte: yEnd },
+                });
+                if (opts.populateBranch) yq = yq.populate("branch", "name latitude longitude geofenceRadius");
+                if (opts.lean) yq = yq.lean();
+                return await yq;
+            }
+        }
+
+        return null;
     }
 
     // office end time pachhi check-in block garna (overnight shift handle)
@@ -217,12 +260,19 @@ class AttendanceService {
         }
     }
 
+    static resolveWeeklyHolidays(employee: any, settings: any): string[] {
+        if (Array.isArray(employee?.weeklyHolidays)) {
+            return employee.weeklyHolidays;
+        }
+        return Array.isArray(settings?.weeklyHolidays) ? settings.weeklyHolidays : ["saturday"];
+    }
+
     // office closed (weekly holiday / company holiday) ma check-in/check-out block garne.
     // holiday ko scope (branch/department/gender) pani respect garxa - matlab aru branch/dept/gender
     // ko holiday le yo employee lai block gardaina (calendar logic sanga consistent).
     static async assertOfficeOpen(time = new Date(), employee?: any) {
         const settings = await CompanySettingModel.findOne().lean();
-        const weeklyHolidays: string[] = settings?.weeklyHolidays || ["saturday"];
+        const weeklyHolidays = this.resolveWeeklyHolidays(employee, settings);
 
         const offset = timeZoneOffsetMinutes(COMPANY_TIMEZONE, time);
         const wall = wallClockParts(time, offset);
@@ -355,10 +405,15 @@ class AttendanceService {
         // geofence validation - backend le nai decide garxa
         const geo = await this.validateGeofence(employee, employee.branch, latitude, longitude, accuracy);
 
-        const existing = await AttendanceModel.findOne({
-            employee: employee._id,
-            date: { $gte: start, $lte: end },
-        });
+        const shiftCfg = await this.resolveShiftConfig(employee);
+
+        const existing = await this.findRecordForActiveShift(
+            employee._id,
+            shiftCfg,
+            new Date(start),
+            new Date(end),
+            checkInTime,
+        );
 
         const existingSessions: any[] = existing && Array.isArray((existing as any).sessions)
             ? [...(existing as any).sessions]
@@ -389,7 +444,7 @@ class AttendanceService {
             distance: Math.round(geo.distance * 10) / 10,
         };
 
-        const shiftCfg = await this.resolveShiftConfig(employee);
+        const shiftCfgTop = await this.resolveShiftConfig(employee);
 
         if (existing && existing.checkIn?.time) {
             // Subsequent session check-in (e.g., returning from break)
@@ -398,8 +453,8 @@ class AttendanceService {
                 durationMinutes: 0,
             });
             (existing as any).sessions = existingSessions;
-            if (!(existing as any).shift && shiftCfg.shiftId) {
-                (existing as any).shift = shiftCfg.shiftId;
+            if (!(existing as any).shift && shiftCfgTop.shiftId) {
+                (existing as any).shift = shiftCfgTop.shiftId;
             }
             if (existing.status === "absent") {
                 existing.status = (await this.evaluateCheckInStatus(new Date(existing.checkIn.time), employee)) as any;
@@ -422,7 +477,7 @@ class AttendanceService {
             {
                 employee: employee._id,
                 branch: geo.branch._id,
-                shift: shiftCfg.shiftId || null,
+                shift: shiftCfgTop.shiftId || null,
                 date: new Date(start),
                 checkIn: geoPoint,
                 sessions: [{ checkIn: geoPoint, durationMinutes: 0 }],
@@ -450,19 +505,23 @@ class AttendanceService {
 
         const { employee } = await this.getEmployeeByUserId(userId);
 
-        // office closed (holiday/weekend) ma checkout pani block
-        await this.assertOfficeOpen(new Date(), employee);
-
         const { start, end } = await this.getTodayRange();
+        const shiftCfgPre = await this.resolveShiftConfig(employee);
 
-        const record = await AttendanceModel.findOne({
-            employee: employee._id,
-            date: { $gte: start, $lte: end },
-        });
+        const record = await this.findRecordForActiveShift(
+            employee._id,
+            shiftCfgPre,
+            new Date(start),
+            new Date(end),
+            new Date(),
+        );
 
         if (!record || !record.checkIn?.time) {
             throw { code: 404, message: "No check-in record found for today" };
         }
+
+        // office closed (holiday/weekend) ma checkout block (overnight shift ko lagi check-in date check)
+        await this.assertOfficeOpen(new Date(record.date || Date.now()), employee);
 
         const sessions: any[] = Array.isArray((record as any).sessions) ? [...(record as any).sessions] : [];
         if (sessions.length === 0 && record.checkIn?.time) {
@@ -597,10 +656,15 @@ class AttendanceService {
         }
 
         const { start, end } = await this.getTodayRange();
-        const existing = await AttendanceModel.findOne({
-            employee: employee._id,
-            date: { $gte: start, $lte: end },
-        }).lean();
+        const shiftCfg = await this.resolveShiftConfig(employee);
+        const existing = await this.findRecordForActiveShift(
+            employee._id,
+            shiftCfg,
+            new Date(start),
+            new Date(end),
+            new Date(),
+            { lean: true },
+        );
 
         const sessions: any[] = existing && Array.isArray((existing as any).sessions) ? (existing as any).sessions : [];
         const openSession = sessions.find((s: any) => s?.checkIn?.time && !s?.checkOut?.time)
@@ -652,14 +716,15 @@ class AttendanceService {
         const { employee } = await this.getEmployeeByUserId(userId);
 
         const { start, end } = await this.getTodayRange();
-
-        const [record, shiftConfig] = await Promise.all([
-            AttendanceModel
-                .findOne({ employee: employee._id, date: { $gte: start, $lte: end } })
-                .populate("branch", "name latitude longitude geofenceRadius")
-                .lean(),
-            this.resolveShiftConfig(employee),
-        ]);
+        const shiftConfig = await this.resolveShiftConfig(employee);
+        const record = await this.findRecordForActiveShift(
+            employee._id,
+            shiftConfig,
+            new Date(start),
+            new Date(end),
+            new Date(),
+            { lean: true, populateBranch: true },
+        );
 
         const sessions: any[] = record && Array.isArray((record as any).sessions) && (record as any).sessions.length > 0
             ? (record as any).sessions
@@ -683,7 +748,12 @@ class AttendanceService {
         };
     }
 
-    static async reviewEarlyLeave(attendanceId: string, decision: "approved" | "rejected", reviewerId: string) {
+    static async reviewEarlyLeave(
+        attendanceId: string,
+        decision: "approved" | "rejected",
+        reviewerId: string,
+        approvedStatus: "half_day" | "present" = "half_day",
+    ) {
         const record = await AttendanceModel.findById(attendanceId);
         if (!record) {
             throw { code: 404, message: "Attendance record not found" };
@@ -692,7 +762,7 @@ class AttendanceService {
         (record as any).earlyLeaveStatus = decision;
         (record as any).earlyLeaveReviewedBy = reviewerId;
         if (decision === "approved") {
-            record.status = "half_day";
+            record.status = approvedStatus === "present" ? "present" : "half_day";
         } else if (decision === "rejected") {
             record.status = "absent";
         }
@@ -701,11 +771,12 @@ class AttendanceService {
         try {
             const empUserId = await NotificationService.getUserIdFromEmployee(record.employee.toString());
             if (empUserId) {
+                const statusLabel = approvedStatus === "present" ? "Full Day (Present)" : "Half Day";
                 await NotificationService.createNotification(
                     empUserId,
                     decision === "approved" ? "Early Leave Approved" : "Early Leave Rejected",
                     decision === "approved"
-                        ? "Your early check-out reason was approved and your attendance was updated to Half Day."
+                        ? `Your early check-out reason was approved and your attendance was updated to ${statusLabel}.`
                         : "Your early check-out reason was rejected and your attendance remains Absent.",
                     "early_checkout",
                 );
@@ -766,9 +837,9 @@ class AttendanceService {
         // employee lai apply hune holiday matra (branch/dept/gender filter)
         const applicableHolidays = AttendanceService.filterApplicableHolidays(holidays, employeeFull);
 
-        // settings bata weekly holidays nikalne
+        // settings + employee-specific weekly holidays nikalne
         const settings = await CompanySettingModel.findOne().lean();
-        const weeklyHolidays: string[] = settings?.weeklyHolidays || ["saturday"];
+        const weeklyHolidays = this.resolveWeeklyHolidays(employeeFull, settings);
 
         const todayKey = tzDayRange(new Date()).dateKey;
 
@@ -826,7 +897,7 @@ class AttendanceService {
             });
         }
 
-        return { days };
+        return { days, weeklyHolidays };
     }
 
     // monthly attendance rate

@@ -65,6 +65,10 @@ const EmployeeSchema = new mongoose.Schema(
       ref: "Shift",
       default: null,
     },
+    weeklyHolidays: {
+      type: [String],
+      default: null,
+    },
     profileImage: {
       type: ImageSchema,
       default: null,

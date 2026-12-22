@@ -62,7 +62,7 @@ export default function CalendarTypeSelect({
 
   const fetchCustomTypes = useCallback(async () => {
     try {
-      const res = (await axiosInstance.get("/calendar-types", {
+      const res = (await axiosInstance.get("/company-settings/calendar-types", {
         params: { category },
       })) as unknown as { data: ICalendarTypeOption[] };
       setCustomTypes(res.data || []);
@@ -98,7 +98,7 @@ export default function CalendarTypeSelect({
     }
     try {
       setSaving(true);
-      const res = (await axiosInstance.post("/calendar-types", {
+      const res = (await axiosInstance.post("/company-settings/calendar-types", {
         name: newName.trim(),
         category,
         color: newColor,

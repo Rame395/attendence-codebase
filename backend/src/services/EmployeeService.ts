@@ -176,6 +176,9 @@ class EmployeeService {
     if ("shift" in data && !data.shift) {
       sanitized.shift = null;
     }
+    if ("weeklyHolidays" in data) {
+      sanitized.weeklyHolidays = Array.isArray(data.weeklyHolidays) ? data.weeklyHolidays : null;
+    }
     let claimedNewPhone: string | null = null;
     let oldPhone = "";
 

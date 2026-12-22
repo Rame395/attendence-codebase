@@ -20,6 +20,7 @@ import ConfirmDialog from "../../components/ui/ConfirmDialog";
 import Avatar from "../../components/common/Avatar";
 import GenderSelect from "../../components/common/GenderSelect";
 import EntityPicker from "../../components/common/EntityPicker";
+import WeeklyHolidayPicker from "../../components/common/WeeklyHolidayPicker";
 import ProfileImageUpload from "../../components/common/ProfileImageUpload";
 import BSCalendarInput from "../../components/ui/BSCalendarInput";
 import type { IProfileImage } from "../../lib/profileImage";
@@ -58,6 +59,7 @@ interface IUserData {
     designation?: { _id: string; name: string } | null;
     branch?: { _id: string; name: string; code: string } | null;
     shift?: { _id: string; name: string; startTime: string; endTime: string } | null;
+    weeklyHolidays?: string[] | null;
     manager?: { _id: string; name: string; employeeId: string } | null;
     status?: string;
     gender?: "male" | "female" | "other" | null;
@@ -577,6 +579,7 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
     department: user.employee?.department?._id || "",
     designation: user.employee?.designation?._id || "",
     shift: user.employee?.shift?._id || "",
+    weeklyHolidays: Array.isArray(user.employee?.weeklyHolidays) ? user.employee.weeklyHolidays : (null as string[] | null),
     gender: user.employee?.gender || "",
     joiningDate: user.employee?.joiningDate || "",
   });
@@ -693,6 +696,7 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
         department: isHrAdminRole ? "" : form.department,
         designation: isHrAdminRole ? "" : form.designation,
         shift: form.shift || "",
+        weeklyHolidays: form.weeklyHolidays,
         gender: form.gender,
         joiningDate: form.joiningDate,
       }) as unknown as { message?: string; temporaryPassword?: string };
@@ -892,6 +896,10 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
               {shifts.map((s) => <option key={s._id} value={s._id}>{s.name} ({s.startTime} - {s.endTime})</option>)}
             </select>
           </div>
+          <WeeklyHolidayPicker
+            value={form.weeklyHolidays}
+            onChange={(next) => setForm({ ...form, weeklyHolidays: next })}
+          />
           <div className="flex gap-3 pt-2">
             <button type="button" onClick={onClose} className="flex-1 px-5 py-2.5 rounded-lg border border-border text-sm text-gray-600 hover:bg-secondary/30">Cancel</button>
             <button type="submit" disabled={loading} className="flex-1 px-5 py-2.5 rounded-lg bg-primary hover:bg-primary-hover text-white text-sm font-medium disabled:opacity-50 transition-colors">
@@ -906,16 +914,18 @@ function EditUserModal({ user, onClose, onUpdated, isSuperAdmin, lockedBranch }:
 
 const USER_DRAFT_KEY = "attendance_draft_create_user";
 
-function hasUserDraftContent(f: Record<string, string>): boolean {
+function hasUserDraftContent(f: Record<string, unknown>): boolean {
+  const s = (k: string) => (typeof f[k] === "string" ? (f[k] as string).trim() : "");
   return Boolean(
-    f.employeeId?.trim() ||
-    f.name?.trim() ||
-    f.email?.trim() ||
-    f.phone?.trim() ||
-    f.department?.trim() ||
-    f.designation?.trim() ||
-    f.joiningDate?.trim() ||
-    f.gender?.trim()
+    s("employeeId") ||
+    s("name") ||
+    s("email") ||
+    s("phone") ||
+    s("department") ||
+    s("designation") ||
+    s("joiningDate") ||
+    s("gender") ||
+    Array.isArray(f.weeklyHolidays)
   );
 }
 
@@ -948,6 +958,7 @@ function AddUserModal({ onClose, onCreated, lockedBranch, isSuperAdmin }: { onCl
       joiningDate: "",
       gender: "",
       shift: "",
+      weeklyHolidays: null as string[] | null,
       manager: "",
       role: "manager",
     };
@@ -1014,6 +1025,7 @@ function AddUserModal({ onClose, onCreated, lockedBranch, isSuperAdmin }: { onCl
       joiningDate: "",
       gender: "",
       shift: "",
+      weeklyHolidays: null,
       manager: "",
       role: "manager",
     });
@@ -1142,7 +1154,7 @@ function AddUserModal({ onClose, onCreated, lockedBranch, isSuperAdmin }: { onCl
     try {
       setLoading(true);
       // HR/Admin lai pani branch chainchha (attendance check-in/out geofence ko lagi)
-      const payload: Record<string, string> = {
+      const payload: Record<string, unknown> = {
         ...form,
         username: form.name.trim(),
         branch: lockedBranch?._id || form.branch,
@@ -1312,6 +1324,10 @@ function AddUserModal({ onClose, onCreated, lockedBranch, isSuperAdmin }: { onCl
               {shifts.map((s) => <option key={s._id} value={s._id}>{s.name} ({s.startTime} - {s.endTime})</option>)}
             </select>
           </div>
+          <WeeklyHolidayPicker
+            value={form.weeklyHolidays}
+            onChange={(next) => setForm({ ...form, weeklyHolidays: next })}
+          />
           <div className="rounded-xl border border-slate-200 bg-slate-50 px-3.5 py-2.5 text-xs text-slate-600">
             <span className="font-semibold text-slate-700">Login Credentials:</span> A secure temporary password will be automatically generated and emailed to this user upon account creation.
           </div>

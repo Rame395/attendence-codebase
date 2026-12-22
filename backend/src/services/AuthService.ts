@@ -215,6 +215,7 @@ class AuthService {
       designation?: string | null;
       branch?: string | null;
       shift?: string | null;
+      weeklyHolidays?: string[] | null;
       manager?: string | null;
       joiningDate?: string | null;
       departmentName?: string | null;
@@ -458,6 +459,7 @@ class AuthService {
           manager: resolvedManager,
           joiningDate: data.joiningDate ? new Date(data.joiningDate) : null,
           shift: (data as any).shift || null,
+          weeklyHolidays: Array.isArray((data as any).weeklyHolidays) ? (data as any).weeklyHolidays : null,
           status: "active",
           createdBy,
         });
